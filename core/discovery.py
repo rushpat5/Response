@@ -1,9 +1,9 @@
-"""Free-flow brand discovery directly from uploaded LLM responses (region-agnostic & fast)."""
+"""High-precision, region-agnostic free-flow brand discovery directly from uploaded LLM responses."""
 from __future__ import annotations
 
 import re
 from collections import Counter, defaultdict
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 import pandas as pd
 
@@ -30,9 +30,28 @@ NOISE_PATTERNS = [
     re.compile(r"^(?:phase|fase|stage|option|opci[oó]n|tip|consejo|conseil|hinweis|wskaz[oó]wka|sfat)", re.I),
     re.compile(r"^(?:https?://|www\.)", re.I),
     re.compile(r"[?!]$"),
+    # Institutional / Government / Medical / Media words — never a baby-care competitor brand!
+    re.compile(
+        r"\b(?:ministry|ministerio|minist[eè]re|ministerium|ministerstwo|ministerul|"
+        r"academy|academia|acad[eé]mie|akademie|akademia|"
+        r"association|asociaci[oó]n|verband|stowarzyszenie|asocia[tț]ia|"
+        r"society|sociedad|soci[eé]t[eé]|gesellschaft|towarzystwo|"
+        r"institute|instituto|institut|instytut|"
+        r"organization|organización|organisation|organizacja|"
+        r"hospital|cl[ií]nica|clinic|klinik|szpital|"
+        r"university|universidad|universit[eé]|universit[aä]t|"
+        r"government|gobierno|gouvernement|regierung|sanidad|pediatrics|pediatr[ií]a|"
+        r"foundation|fundaci[oó]n|commission|comisi[oó]n|standard\s+\d+|"
+        r"capacidad|absorci[oó]n|sequedad|protecci[oó]n|comparativa|gu[ií]a|an[aá]lisis|estudio|opiniones|familia|revista)\b",
+        re.I,
+    ),
 ]
 
-# Sentence/question prefixes (excludes articles like "Les " when all words are Title-Cased brand names like "Les Petits Culottés")
+# Lowercase connectors inside multi-word headings like "Capacidad de absorción", "Absorción y sequedad", "Academy of Pediatrics"
+BAD_INNER_CONNECTORS = {"de", "del", "la", "el", "los", "las", "y", "e", "o", "en", "para", "con", "sin", "of", "the", "for", "with", "in", "on", "to", "du", "des", "et", "pour", "avec", "von", "für", "und", "mit", "do", "dla", "z", "i", "din", "cu", "și"}
+# Allowed brand connectors (e.g. "Eco by Naty", "Kit & Kin", "Love & Green", "Fred & Flo", "Rascal + Friends", "Mots d'Enfants")
+ALLOWED_BRAND_CONNECTORS = {"by", "&", "+"}
+
 UNIVERSAL_STOP_PREFIXES = (
     "how ", "what ", "why ", "when ", "where ", "best ", "top ", "for ", "if ",
     "como ", "cómo ", "que ", "qué ", "por ", "para ", "cuando ", "cuándo ", "mejor", "sin ", "con ",
@@ -41,40 +60,43 @@ UNIVERSAL_STOP_PREFIXES = (
     "jak ", "co ", "dlaczego ", "kiedy ", "najlepsz", "dla ", "bez ", "czy ",
     "cum ", "ce ", "de ce ", "când ", "cel mai ", "cea mai ", "pentru ", "fără ",
 )
-
 ARTICLE_PREFIXES = ("the ", "a ", "an ", "los ", "las ", "el ", "la ", "un ", "una ", "les ", "des ", "une ", "die ", "der ", "das ", "ein ", "eine ")
 
 
 def _clean_candidate(raw: str) -> str:
     s = raw.strip(' :-–—•*._,;/\t"\'“”«»()')
     s = re.sub(r"^\d+[\.\)\-]\s*", "", s).strip()
-    s = re.sub(r"\s+", " ", s)
-    return s
+    return re.sub(r"\s+", " ", s)
 
 
 def _is_noise(candidate: str, stop_set: set) -> bool:
-    if not candidate or len(candidate) < 2 or len(candidate) > 30:
+    if not candidate or len(candidate) < 2 or len(candidate) > 28:
         return True
     words = candidate.split()
-    if len(words) > 4:
+    if len(words) > 3:
         return True
     norm = normalize_text_key(candidate)
     if norm in stop_set or len(norm) < 2:
         return True
     if any(norm.startswith(p) for p in UNIVERSAL_STOP_PREFIXES):
         return True
-    # Allow article-prefixed proper brand names like "Les Petits Culottés" only if >=2 subsequent words are Capitalized
-    if any(norm.startswith(a) for a in ARTICLE_PREFIXES):
-        cap_words = sum(1 for w in words[1:] if w and w[0].isupper())
-        if cap_words < max(1, len(words) - 1):
-            return True
     if any(pat.search(candidate) for pat in NOISE_PATTERNS):
         return True
     if candidate == candidate.lower() and not any(ch.isdigit() for ch in candidate):
         return True
-    # Reject 2-3 word generic headings where 2nd word is lowercase (e.g., "Fuentes consultadas", "Piel sensible")
-    if len(words) >= 2 and words[1][0].islower() and words[1].lower() not in ("by", "of", "and", "&", "de", "y", "et", "und", "i", "di"):
-        return True
+    # Reject article-prefixed phrases unless it's a real Title-Cased brand like "Les Petits Culottés"
+    if any(norm.startswith(a) for a in ARTICLE_PREFIXES):
+        cap_words = sum(1 for w in words[1:] if w and w[0].isupper())
+        if cap_words < max(2, len(words) - 1):
+            return True
+    # Reject multi-word phrases containing generic lowercase connectors ("Capacidad de absorción", "Absorción y sequedad")
+    if len(words) >= 2:
+        for w in words[1:]:
+            wl = w.lower()
+            if wl in ALLOWED_BRAND_CONNECTORS:
+                continue
+            if wl in BAD_INNER_CONNECTORS or w[0].islower():
+                return True
     return False
 
 
@@ -84,13 +106,14 @@ def discover_brands_freeflow(
     primary_aliases: List[str],
     sister_brands: List[str],
     language: str = "en",
-    max_candidates: int = 30,
+    known_brand_groups: Optional[List[List[str]]] = None,
+    max_candidates: int = 25,
     min_hits: int = 3,
 ) -> pd.DataFrame:
     """
-    Fast, language-agnostic free-flow brand discovery directly from uploaded LLM responses.
-    Uses structural extraction + capitalization-consistency filtering to strip generic nouns
-    across UK, ES, FR, DE, PL, and RO without hardcoded competitor lists.
+    High-precision free-flow brand discovery directly from uploaded AI responses.
+    Automatically eliminates generic headings, institutions, and duplicate brand variants
+    (e.g. merges Eco by Naty + Naty, Deliplus + Mercadona when both appear).
     """
     lexicons = load_json_config("lexicons.json")
     stop_list = list(lexicons.get("en", {}).get("non_brand_headings", []))
@@ -102,7 +125,6 @@ def discover_brands_freeflow(
     if valid_bodies.empty:
         return pd.DataFrame(columns=["Include", "Brand", "Role", "Aliases (| separated)", "Structural Hits", "Total Row Mentions"])
 
-    # Pass 1: Structural scan across valid bodies (sample cap 6000 rows for instant speed on huge files)
     scan_bodies = valid_bodies.iloc[-6000:] if len(valid_bodies) > 6000 else valid_bodies
     scale_factor = len(valid_bodies) / len(scan_bodies)
 
@@ -122,7 +144,7 @@ def discover_brands_freeflow(
                     row_seen.add(norm)
                 surface_counts[norm][cand] += 1
 
-    # Pick canonical casing per normalized entity (prefer Title Case over ALL CAPS)
+    # Canonical casing per entity
     canonical_name: Dict[str, str] = {}
     for norm, sc in surface_counts.items():
         top_forms = sc.most_common(5)
@@ -139,6 +161,18 @@ def discover_brands_freeflow(
     primary_norm = normalize_text_key(primary_brand)
     sister_norms = {normalize_text_key(s): s for s in sister_brands if s}
 
+    # Build optional retail-brand alias consolidation map (only activates if discovered in text!)
+    group_parent: Dict[str, str] = {}
+    group_display: Dict[str, str] = {}
+    group_all_forms: Dict[str, List[str]] = {}
+    for grp in (known_brand_groups or []):
+        if len(grp) >= 2:
+            parent_norm = normalize_text_key(grp[0])
+            group_display[parent_norm] = grp[0]
+            group_all_forms[parent_norm] = list(grp)
+            for member in grp:
+                group_parent[normalize_text_key(member)] = parent_norm
+
     root_norms = set(n for n, c in norm_counts.items() if c >= min_hits and len(n.split()) == 1)
     root_norms.add(primary_norm)
     root_norms.update(sister_norms.keys())
@@ -149,9 +183,24 @@ def discover_brands_freeflow(
     for norm, cnt in norm_counts.items():
         if cnt < min_hits:
             continue
+        # 1. Check regional retail group (e.g. Mercadona -> Deliplus, Naty -> Eco by Naty)
+        if norm in group_parent:
+            parent = group_parent[norm]
+            merged_counts[parent] += cnt
+            for gform in group_all_forms[parent]:
+                merged_aliases[parent].add(gform)
+            canonical_name[parent] = group_display[parent]
+            continue
+
         tokens = norm.split()
+        # 2. Check sub-line root merge ("Huggies Extra Care" -> "Huggies", "Chelino Nature" -> "Chelino")
         if len(tokens) >= 2 and tokens[0] in root_norms and len(tokens[0]) >= 4:
-            parent = tokens[0]
+            parent = group_parent.get(tokens[0], tokens[0])
+            merged_counts[parent] += cnt
+            merged_aliases[parent].add(canonical_name.get(parent, parent.title()))
+        # 3. Check tail root merge ("Eco by Naty" already handled, or "Pañales Pingo" -> "Pingo")
+        elif len(tokens) >= 2 and tokens[-1] in root_norms and len(tokens[-1]) >= 4 and tokens[0] not in ("bambo", "kit", "love", "les", "fred", "little", "happy", "rascal"):
+            parent = group_parent.get(tokens[-1], tokens[-1])
             merged_counts[parent] += cnt
             merged_aliases[parent].add(canonical_name.get(parent, parent.title()))
         else:
@@ -159,31 +208,24 @@ def discover_brands_freeflow(
             for form, _ in surface_counts[norm].most_common(4):
                 merged_aliases[norm].add(form)
 
-    # Pass 2: Capitalization-consistency filter & fast single-pass counting on sample_blob
-    # Real brands appear Capitalized in prose (>50% of occurrences); generic nouns appear lowercase!
+    # Capitalization-consistency filter strips generic common nouns across ALL 6 languages
     used_norms = {primary_norm} | set(sister_norms.keys())
-    raw_ranked = [
-        (norm, cnt)
-        for norm, cnt in merged_counts.most_common(max_candidates * 3)
-        if norm not in used_norms
-    ]
+    raw_ranked = [(n, c) for n, c in merged_counts.most_common(max_candidates * 3) if n not in used_norms]
 
     sample_text_for_cap = "\n".join(scan_bodies.iloc[:1500].tolist())
     filtered_candidates = []
     for norm, struct_cnt in raw_ranked:
         canon = canonical_name.get(norm, norm.title())
-        # Check capitalization ratio for single-word candidates (multi-word proper names rarely false-positive)
         if len(canon.split()) == 1 and len(sample_text_for_cap) > 200:
             all_hits = len(re.findall(r"(?<!\w)" + re.escape(canon) + r"(?!\w)", sample_text_for_cap, re.IGNORECASE))
-            cap_hits = len(re.findall(r"(?<!\w)" + re.escape(canon[0].upper()) + re.escape(canon[1:]) + r"(?!\w)", sample_text_for_cap))
-            upper_hits = len(re.findall(r"(?<!\w)" + re.escape(canon.upper()) + r"(?!\w)", sample_text_for_cap))
-            if all_hits >= 5 and (cap_hits + upper_hits) / all_hits < 0.45:
+            cap_hits = len(re.findall(r"(?<!\w)(?:" + re.escape(canon[0].upper() + canon[1:]) + "|" + re.escape(canon.upper()) + r")(?!\w)", sample_text_for_cap))
+            if all_hits >= 5 and cap_hits / all_hits < 0.55:
                 continue
         filtered_candidates.append((norm, struct_cnt, canon))
         if len(filtered_candidates) >= max_candidates:
             break
 
-    # Build fast single-pass lookup across scan_bodies to estimate total row mentions cleanly
+    # Fast single-pass row mention count across scan_bodies
     entity_aliases: Dict[str, List[str]] = {}
     entity_meta: Dict[str, Dict[str, Any]] = {}
 
@@ -196,7 +238,7 @@ def discover_brands_freeflow(
         entity_meta[s_name] = {"Role": "Sister / Global Brand", "Structural Hits": int(round(merged_counts.get(s_norm, 0) * scale_factor))}
 
     for norm, struct_cnt, canon in filtered_candidates:
-        aliases = sorted(set([canon] + list(merged_aliases.get(norm, set()))))
+        aliases = [canon] + sorted(merged_aliases.get(norm, set()))
         seen_low = set()
         uniq_aliases = []
         for a in aliases:
@@ -207,7 +249,6 @@ def discover_brands_freeflow(
         entity_aliases[canon] = uniq_aliases[:4]
         entity_meta[canon] = {"Role": "Competitor", "Structural Hits": int(round(struct_cnt * scale_factor))}
 
-    # Single combined regex pass over scan_bodies (10x faster than 35 separate str.contains scans)
     alias_to_brand: Dict[str, str] = {}
     all_escaped: List[str] = []
     for bname, als in entity_aliases.items():
@@ -233,13 +274,11 @@ def discover_brands_freeflow(
             for bn in seen_b:
                 row_hits_counter[bn] += 1
 
-    rows: List[Dict[str, Any]] = []
-    comp_rank = 0
-    # Order Own Brand -> Sister -> Competitors by estimated row mentions
     ordered_names = [primary_brand] + list(sister_norms.values()) + [
         c for _, _, c in sorted(filtered_candidates, key=lambda x: -row_hits_counter.get(x[2], 0))
     ]
-
+    rows: List[Dict[str, Any]] = []
+    comp_rank = 0
     for bname in ordered_names:
         role = entity_meta[bname]["Role"]
         est_hits = int(round(row_hits_counter.get(bname, 0) * scale_factor))
@@ -247,7 +286,7 @@ def discover_brands_freeflow(
             continue
         if role == "Competitor" and est_hits < min_hits:
             continue
-        include_flag = True if role != "Competitor" else (comp_rank < 15)
+        include_flag = True if role != "Competitor" else (comp_rank < 12)
         if role == "Competitor":
             comp_rank += 1
         rows.append({
@@ -258,12 +297,10 @@ def discover_brands_freeflow(
             "Structural Hits": entity_meta[bname]["Structural Hits"],
             "Total Row Mentions": est_hits,
         })
-
     return pd.DataFrame(rows)
 
 
 def parse_brand_table_to_config(brand_df: pd.DataFrame, merge_sister_into_own: bool = False) -> Dict[str, Any]:
-    """Convert verified Streamlit data_editor brand table into compiled lookup structure."""
     active = brand_df[brand_df["Include"] == True].copy()
     own_brand = None
     sister_brands: List[str] = []

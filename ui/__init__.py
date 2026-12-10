@@ -1,1 +1,1 @@
-"""Client-friendly Streamlit UI components."""
+"""Modern Executive UI components for Nexus GEO Studio."""

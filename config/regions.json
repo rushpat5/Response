@@ -1,6 +1,7 @@
 {
   "UK": {
-    "name": "United Kingdom (UK)",
+    "name": "United Kingdom",
+    "flag": "🇬🇧",
     "language": "en",
     "primary_brand": "Pampers",
     "primary_aliases": [
@@ -35,10 +36,41 @@
       "Splashers",
       "Aqua Pure",
       "Sensitive"
+    ],
+    "known_brand_groups": [
+      [
+        "Aldi",
+        "Mamia"
+      ],
+      [
+        "Lidl",
+        "Lupilu"
+      ],
+      [
+        "Tesco",
+        "Fred & Flo"
+      ],
+      [
+        "Asda",
+        "Little Angels"
+      ],
+      [
+        "Sainsbury's",
+        "Little Ones"
+      ],
+      [
+        "Morrisons",
+        "Nutmeg"
+      ],
+      [
+        "Eco by Naty",
+        "Naty"
+      ]
     ]
   },
   "ES": {
-    "name": "Spain (ES)",
+    "name": "Spain",
+    "flag": "🇪🇸",
     "language": "es",
     "primary_brand": "Dodot",
     "primary_aliases": [
@@ -75,10 +107,33 @@
       "Básico",
       "Kandoo",
       "Harmonie"
+    ],
+    "known_brand_groups": [
+      [
+        "Deliplus",
+        "Mercadona"
+      ],
+      [
+        "Lupilu",
+        "Lidl"
+      ],
+      [
+        "Carrefour Baby",
+        "Carrefour"
+      ],
+      [
+        "Eco by Naty",
+        "Naty"
+      ],
+      [
+        "Mamia",
+        "Aldi"
+      ]
     ]
   },
   "FR": {
-    "name": "France (FR)",
+    "name": "France",
+    "flag": "🇫🇷",
     "language": "fr",
     "primary_brand": "Pampers",
     "primary_aliases": [
@@ -112,10 +167,34 @@
       "Splashers",
       "New Baby",
       "Sensitive"
+    ],
+    "known_brand_groups": [
+      [
+        "Lupilu",
+        "Lidl"
+      ],
+      [
+        "Mots d'Enfants",
+        "E.Leclerc",
+        "Leclerc"
+      ],
+      [
+        "Pommette",
+        "Intermarché"
+      ],
+      [
+        "Carrefour Baby",
+        "Carrefour"
+      ],
+      [
+        "Eco by Naty",
+        "Naty"
+      ]
     ]
   },
   "DE": {
-    "name": "Germany (DE)",
+    "name": "Germany",
+    "flag": "🇩🇪",
     "language": "de",
     "primary_brand": "Pampers",
     "primary_aliases": [
@@ -150,10 +229,33 @@
       "Sensitive",
       "New Baby",
       "Pure"
+    ],
+    "known_brand_groups": [
+      [
+        "Babylove",
+        "dm"
+      ],
+      [
+        "Babydream",
+        "Rossmann"
+      ],
+      [
+        "Lupilu",
+        "Lidl"
+      ],
+      [
+        "Mamia",
+        "Aldi"
+      ],
+      [
+        "Eco by Naty",
+        "Naty"
+      ]
     ]
   },
   "PL": {
-    "name": "Poland (PL)",
+    "name": "Poland",
+    "flag": "🇵🇱",
     "language": "pl",
     "primary_brand": "Pampers",
     "primary_aliases": [
@@ -186,10 +288,29 @@
       "Sensitive",
       "New Baby",
       "Pure"
+    ],
+    "known_brand_groups": [
+      [
+        "Dada",
+        "Biedronka"
+      ],
+      [
+        "Lupilu",
+        "Lidl"
+      ],
+      [
+        "Babydream",
+        "Rossmann"
+      ],
+      [
+        "Eco by Naty",
+        "Naty"
+      ]
     ]
   },
   "RO": {
-    "name": "Romania (RO)",
+    "name": "Romania",
+    "flag": "🇷🇴",
     "language": "ro",
     "primary_brand": "Pampers",
     "primary_aliases": [
@@ -223,10 +344,25 @@
       "Sensitive",
       "New Baby",
       "Pure"
+    ],
+    "known_brand_groups": [
+      [
+        "Lupilu",
+        "Lidl"
+      ],
+      [
+        "Fred & Flo",
+        "Tesco"
+      ],
+      [
+        "Eco by Naty",
+        "Naty"
+      ]
     ]
   },
   "OTHER": {
-    "name": "Other / Custom Market",
+    "name": "Other Market",
+    "flag": "🌍",
     "language": "en",
     "primary_brand": "Pampers",
     "primary_aliases": [
@@ -250,6 +386,12 @@
       "Pants",
       "Sensitive",
       "Pure"
+    ],
+    "known_brand_groups": [
+      [
+        "Eco by Naty",
+        "Naty"
+      ]
     ]
   }
 }

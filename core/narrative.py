@@ -1,4 +1,4 @@
-"""Narrative themes, Competitor 'Known For' lanes, distinctive phrases, L4L drift, and HTML highlighting."""
+"""Negation-aware narrative themes, Competitor 'Known For' lanes, L4L comparison, and HTML highlighting."""
 from __future__ import annotations
 
 import html
@@ -22,10 +22,15 @@ def build_brand_narrative_matrix(
     top_n_brands: int = 12,
     min_sentences: int = 3,
 ) -> Tuple[pd.DataFrame, Dict[str, List[str]]]:
-    """Measure what themes AI associates with each brand across all brand-mentioning sentences."""
+    """
+    Measure what themes AI associates with each brand across all brand-mentioning sentences.
+    Masks negated clean-ingredient phrases ('fragrance-free', 'sin perfume', 'sin loción') BEFORE
+    scoring 'Ingredient & Safety Concerns' so clean eco brands are never falsely flagged!
+    """
     lexicons = load_json_config("lexicons.json")
-    themes_cfg = lexicons.get(language, lexicons["en"])["themes"]
-    theme_pats = {tname: re.compile(pat, re.IGNORECASE) for tname, pat in themes_cfg.items()}
+    lang_lex = lexicons.get(language, lexicons["en"])
+    neg_clean_re = re.compile(lang_lex.get("negated_clean_mask", r"(?!x)x"), re.IGNORECASE)
+    theme_pats = {tname: re.compile(pat, re.IGNORECASE) for tname, pat in lang_lex["themes"].items()}
 
     brand_pats = _compile_brand_patterns(brand_config["brands_map"])
     brand_sentences: Dict[str, List[str]] = defaultdict(list)
@@ -34,12 +39,19 @@ def build_brand_narrative_matrix(
     for body in df["clean_body"].dropna().astype(str):
         segs = [s.strip() for s in SENT_SPLIT_RE.split(body) if len(s.strip()) >= 15]
         for seg in segs:
-            for bname, bpat in brand_pats.items():
-                if bpat.search(seg):
-                    brand_sentences[bname].append(seg)
-                    for tname, tpat in theme_pats.items():
-                        if tpat.search(seg):
-                            brand_theme_hits[bname][tname] += 1
+            matched_brands = [bn for bn, bp in brand_pats.items() if bp.search(seg)]
+            if not matched_brands:
+                continue
+            seg_masked = neg_clean_re.sub(" ", seg)
+            hit_themes = []
+            for tname, tpat in theme_pats.items():
+                target_txt = seg_masked if tname == "Ingredient & Safety Concerns" else seg
+                if tpat.search(target_txt):
+                    hit_themes.append(tname)
+            for bname in matched_brands:
+                brand_sentences[bname].append(seg)
+                for tn in hit_themes:
+                    brand_theme_hits[bname][tn] += 1
 
     rows = []
     own_brand = brand_config["own_brand"]
@@ -66,10 +78,6 @@ def build_brand_narrative_matrix(
 
 
 def summarize_brand_lanes(mat_df: pd.DataFrame, bench_df: pd.DataFrame) -> pd.DataFrame:
-    """
-    Turn the big 10-column narrative matrix into a simple, client-friendly table:
-    Brand | Known Most For (#1) | Also Known For (#2) | Visible In (%) | Recommended When Mentioned (%)
-    """
     if mat_df.empty:
         return pd.DataFrame()
     theme_cols = [c for c in mat_df.columns if c not in ("Brand", "Type", "Mentions Analyzed")]
@@ -85,8 +93,8 @@ def summarize_brand_lanes(mat_df: pd.DataFrame, bench_df: pd.DataFrame) -> pd.Da
         rows.append({
             "Brand": bname,
             "Role": r["Type"],
-            "What AI Associates It With Most": top1,
-            "Secondary Association": top2,
+            "Known Most For": top1,
+            "Also Associated With": top2,
             "Mentioned In (%)": binfo.get("Mentioned In (%)", 0.0),
             "Recommended When Mentioned (%)": binfo.get("Recommended When Mentioned (%)", 0.0),
         })
@@ -100,7 +108,6 @@ def extract_distinctive_phrases(
     language: str = "en",
     top_k: int = 8,
 ) -> Tuple[List[str], List[str]]:
-    """Find distinctive words/phrases AI uses for Brand A vs Brand B."""
     sents_a = brand_sentences.get(brand_a, [])
     sents_b = brand_sentences.get(brand_b, [])
     if len(sents_a) < 3 or len(sents_b) < 3:
@@ -138,7 +145,6 @@ def track_own_sublines(df: pd.DataFrame, sub_lines: List[str]) -> pd.DataFrame:
     n_pres = len(present_df)
     if n_pres == 0 or not sub_lines:
         return pd.DataFrame()
-
     bodies = present_df["clean_body"].fillna("").astype(str)
     rows = []
     for sl in sub_lines:
@@ -161,7 +167,6 @@ def compute_run_comparison(
     date_b: str,
     fair_l4l: bool = True,
 ) -> Dict[str, Any]:
-    """Compare two run dates cleanly with automatic Apples-to-Apples fairness and model change tracking."""
     if fair_l4l:
         comp_df, meta = apply_like_for_like(df, [date_a, date_b], strict_platform_match=True)
     else:
@@ -175,10 +180,9 @@ def compute_run_comparison(
     df_b = comp_df[comp_df["Date_str"] == date_b].copy()
     model_switches = detect_model_switches(comp_df)
 
-    # Headline deltas
     def _m(g: pd.DataFrame) -> Dict[str, float]:
         if g.empty:
-            return {"pres": 0.0, "pos1": 0.0, "rec": 0.0, "caut": 0.0, "words": 0.0, "agnostic": 0.0}
+            return {"pres": 0.0, "pos1": 0.0, "rec": 0.0, "caut": 0.0, "words": 0.0}
         p = g[g["own_present"]]
         return {
             "pres": round(float(g["own_present"].mean() * 100), 1),
@@ -186,12 +190,10 @@ def compute_run_comparison(
             "rec": round(float(g["own_recommended"].mean() * 100), 1),
             "caut": round(float((p["own_stance"] == "Cautious / Concerns Raised").mean() * 100), 1) if len(p) else 0.0,
             "words": round(float(g["word_count"].mean()), 0),
-            "agnostic": round(float((g["num_brands_found"] == 0).mean() * 100), 1),
         }
 
     ma, mb = _m(df_a), _m(df_b)
 
-    # Platform shift table
     plat_rows = []
     for plat in sorted(comp_df["AI Platform"].unique()):
         ga, gb = df_a[df_a["AI Platform"] == plat], df_b[df_b["AI Platform"] == plat]
@@ -206,11 +208,10 @@ def compute_run_comparison(
             f"Visible ({date_a})": f"{pa}%",
             f"Visible ({date_b})": f"{pb}%",
             "Change (pts)": round(pb - pa, 1),
-            f"Avg Length ({date_a})": f"{ga['word_count'].mean():.0f} words",
-            f"Avg Length ({date_b})": f"{gb['word_count'].mean():.0f} words",
+            f"Avg Length ({date_a})": f"{ga['word_count'].mean():.0f}w",
+            f"Avg Length ({date_b})": f"{gb['word_count'].mean():.0f}w",
         })
 
-    # Exact paired prompts for Before vs After spotlight
     key_cols = ["Prompt_Key", "AI Platform"]
     paired = pd.merge(
         df_a.drop_duplicates(subset=key_cols)[
@@ -240,25 +241,16 @@ def compute_run_comparison(
             return "No Major Change"
         return "Not Mentioned in Either Run"
 
-    if not paired.empty:
-        paired["What Changed"] = paired.apply(_lbl, axis=1)
-    else:
-        paired["What Changed"] = []
+    paired["What Changed"] = paired.apply(_lbl, axis=1) if not paired.empty else []
 
     return {
-        "meta": meta,
-        "date_a": date_a,
-        "date_b": date_b,
-        "metrics_a": ma,
-        "metrics_b": mb,
-        "model_switches": model_switches,
-        "platform_shift": pd.DataFrame(plat_rows),
-        "paired_diffs": paired,
+        "meta": meta, "date_a": date_a, "date_b": date_b,
+        "metrics_a": ma, "metrics_b": mb, "model_switches": model_switches,
+        "platform_shift": pd.DataFrame(plat_rows), "paired_diffs": paired,
     }
 
 
 def highlight_response_html(text: str, brand_config: Dict[str, Any], language: str = "en") -> str:
-    """Clean color-coded verbatim answer box for non-technical readers."""
     if not text:
         return "<em>(Empty response)</em>"
     lexicons = load_json_config("lexicons.json")
@@ -269,22 +261,22 @@ def highlight_response_html(text: str, brand_config: Dict[str, Any], language: s
     safe = html.escape(text)
     safe = re.sub(
         lang_lex["recommendation"],
-        lambda m: f'<span style="border-bottom:2px solid #0066CC;background:#EDF6FF;padding:0 2px;border-radius:2px;">{m.group(0)}</span>',
+        lambda m: f'<span style="border-bottom:2px solid #2563EB;background:#EFF6FF;padding:0 2px;border-radius:3px;">{m.group(0)}</span>',
         safe,
         flags=re.IGNORECASE,
     )
     safe = re.sub(
         lang_lex["caveat"],
-        lambda m: f'<span style="border-bottom:2px solid #D92D20;background:#FEF3F2;padding:0 2px;border-radius:2px;">{m.group(0)}</span>',
+        lambda m: f'<span style="border-bottom:2px solid #E11D48;background:#FFF1F2;padding:0 2px;border-radius:3px;">{m.group(0)}</span>',
         safe,
         flags=re.IGNORECASE,
     )
 
     for bname, bpat in brand_pats.items():
         if bname == own_brand:
-            style = "background:#D1FADF;color:#05603A;font-weight:700;padding:1px 5px;border-radius:4px;"
+            style = "background:#DCFCE7;color:#166534;font-weight:700;padding:1px 6px;border-radius:5px;"
         else:
-            style = "background:#FEF0C7;color:#93370D;font-weight:600;padding:1px 5px;border-radius:4px;"
+            style = "background:#FEF3C7;color:#92400E;font-weight:600;padding:1px 6px;border-radius:5px;"
         parts = re.split(r"(<[^>]+>)", safe)
         for idx in range(0, len(parts), 2):
             parts[idx] = bpat.sub(lambda m, st=style: f'<span style="{st}">{m.group(0)}</span>', parts[idx])
@@ -292,7 +284,8 @@ def highlight_response_html(text: str, brand_config: Dict[str, Any], language: s
 
     safe = safe.replace("\n", "<br>")
     return (
-        '<div style="font-size:0.93rem;line-height:1.6;max-height:460px;overflow-y:auto;'
-        'padding:14px 16px;border:1px solid #E4E7EC;border-radius:10px;background:#FFFFFF;color:#1D2939;">'
+        '<div style="font-size:0.9rem;line-height:1.68;max-height:440px;overflow-y:auto;'
+        'padding:18px 20px;border:1px solid #E2E8F0;border-radius:12px;background:#FFFFFF;color:#1E293B;'
+        'box-shadow:inset 0 1px 2px rgba(15,23,42,0.03);">'
         f"{safe}</div>"
     )

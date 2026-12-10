@@ -141,7 +141,7 @@ def build_competitor_story(
 
     if not lanes_df.empty:
         comp_lanes = lanes_df[lanes_df["Role"] == "Competitor"].head(3)
-        lane_bits = [f"**{r['Brand']}** → *{r['What AI Associates It With Most']}*" for _, r in comp_lanes.iterrows()]
+        lane_bits = [f"**{r['Brand']}** → *{r['Known Most For']}*" for _, r in comp_lanes.iterrows()]
         if lane_bits:
             bullets.append("**How competitors differentiate in AI:** " + " • ".join(lane_bits))
 

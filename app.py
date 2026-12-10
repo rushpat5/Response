@@ -1,13 +1,13 @@
-"""Nexus GEO Client Report — Simple, Plain-English Executive Edition (UK, ES, FR, DE, PL, RO)."""
+"""Nexus GEO Studio — Modern Executive Client Report (UK, ES, FR, DE, PL, RO)."""
 from __future__ import annotations
 
 import json
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, Tuple
 
 import pandas as pd
 import streamlit as st
 
-from core.analyzer import analyze_corpus, compute_executive_kpis
+from core.analyzer import analyze_corpus, compute_executive_kpis, summarize_analyzed_slice
 from core.citations import analyze_citations
 from core.coverage import apply_hygiene_and_topic_fixes, compute_coverage_audit
 from core.discovery import discover_brands_freeflow, parse_brand_table_to_config
@@ -19,7 +19,7 @@ from core.loader import (
     read_uploaded_files,
 )
 from core.narrative import build_brand_narrative_matrix, compute_run_comparison
-from ui.styles import inject_executive_css
+from ui.styles import inject_studio_css, render_hero_banner
 from ui.tab_competitors import render_competitors_tab
 from ui.tab_happening import render_happening_tab
 from ui.tab_setup import render_brand_reviewer_section, render_setup_rest
@@ -27,8 +27,8 @@ from ui.tab_surprises import render_surprises_tab
 from ui.tab_why import render_why_tab
 
 st.set_page_config(
-    page_title="AI Brand Visibility Report",
-    page_icon="📊",
+    page_title="GEO Studio — AI Brand Report",
+    page_icon="✦",
     layout="wide",
     initial_sidebar_state="expanded",
 )
@@ -55,12 +55,26 @@ def _prepare_and_audit(raw_df: pd.DataFrame, col_map_json: str, language: str) -
 
 
 @st.cache_data(show_spinner=False)
-def _discover(clean_df: pd.DataFrame, primary: str, aliases: Tuple[str, ...], sisters: Tuple[str, ...], language: str) -> pd.DataFrame:
-    return discover_brands_freeflow(clean_df, primary, list(aliases), list(sisters), language=language)
+def _discover(
+    clean_df: pd.DataFrame,
+    primary: str,
+    aliases: Tuple[str, ...],
+    sisters: Tuple[str, ...],
+    language: str,
+    groups_json: str,
+) -> pd.DataFrame:
+    return discover_brands_freeflow(
+        clean_df,
+        primary,
+        list(aliases),
+        list(sisters),
+        language=language,
+        known_brand_groups=json.loads(groups_json),
+    )
 
 
 @st.cache_data(show_spinner=False)
-def _analyze(clean_df: pd.DataFrame, bcfg_json: str, language: str) -> Tuple[pd.DataFrame, Dict[str, Any]]:
+def _analyze(clean_df: pd.DataFrame, bcfg_json: str, language: str) -> pd.DataFrame:
     return analyze_corpus(clean_df, brand_config=json.loads(bcfg_json), language=language)
 
 
@@ -70,31 +84,66 @@ def _citations(df: pd.DataFrame, bcom: Tuple[str, ...], sister: Tuple[str, ...],
 
 
 def main() -> None:
-    inject_executive_css()
+    inject_studio_css()
     regions_cfg = load_json_config("regions.json")
 
-    st.title("AI Brand Visibility & Story Report")
-    st.caption("Plain-English insights into how ChatGPT, Gemini, Perplexity, Claude & Google AI talk about your brand vs. competitors.")
-
-    # --- MINIMAL, NON-INTIMIDATING SIDEBAR ---
     with st.sidebar:
-        st.header("Upload Data")
+        st.markdown(
+            """
+            <div class="sidebar-brand">
+                <div class="sidebar-logo">G</div>
+                <div>
+                    <div class="sidebar-title">GEO Studio</div>
+                    <div class="sidebar-sub">AI Visibility &amp; Brand Story</div>
+                </div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
         uploaded = st.file_uploader(
-            "Drop your Nexus Excel or CSV file(s) here",
+            "Upload Nexus Export (.xlsx or .csv)",
             type=["xlsx", "xls", "csv"],
             accept_multiple_files=True,
         )
 
     if not uploaded:
-        st.info("Upload a Nexus raw responses export (.xlsx or .csv) on the left to generate your client report.")
-        c1, c2, c3, c4 = st.columns(4)
-        c1.markdown("**1. What's Happening**  \nPlain-English summary, simple traffic-light scores, and fair month-over-month trends.")
-        c2.markdown("**2. Why It's Happening**  \nHow AI frames your brand, top praises vs. concerns, and the websites driving AI's opinion.")
-        c3.markdown("**3. Competitors**  \nWho AI recommends instead of you and what each rival is known for.")
-        c4.markdown("**4. Surprises & Wins**  \nHidden blind spots, AI platform quirks, Before/After diffs, and quick-win PR targets.")
+        render_hero_banner(
+            brand="AI Brand Visibility",
+            market_label="6 European Markets",
+            report_date="Ready to Upload",
+            scope_label="UK • ES • FR • DE • PL • RO",
+            row_count=0,
+        )
+        st.markdown(
+            """
+            <div class="welcome-grid">
+                <div class="welcome-tile">
+                    <div class="welcome-num">01 • What's Happening</div>
+                    <div class="welcome-h">Executive Scorecards</div>
+                    <div class="welcome-p">Plain-English summary, traffic-light KPIs with Generic vs. Branded context, and fair month-over-month trends.</div>
+                </div>
+                <div class="welcome-tile">
+                    <div class="welcome-num">02 • Why It's Happening</div>
+                    <div class="welcome-h">AI Framing &amp; Sources</div>
+                    <div class="welcome-p">See how AI describes your brand, what it praises vs. cautions, which websites shape its view, and read real answers.</div>
+                </div>
+                <div class="welcome-tile">
+                    <div class="welcome-num">03 • Competitors</div>
+                    <div class="welcome-h">Rival Lanes &amp; Matchups</div>
+                    <div class="welcome-p">Auto-discovers local competitors from your file, separates mentions from recommendations, and compares brands side-by-side.</div>
+                </div>
+                <div class="welcome-tile">
+                    <div class="welcome-num">04 • Surprises &amp; Wins</div>
+                    <div class="welcome-h">Blind Spots &amp; PR Targets</div>
+                    <div class="welcome-p">Uncovers hidden opportunities: zero-brand questions, global spillover, AI model updates, Before/After diffs &amp; 3PP pitches.</div>
+                </div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
         return
 
-    with st.spinner("Reading your Nexus file(s)..."):
+    with st.spinner("Reading Nexus file(s)..."):
         raw_df = _read_files(tuple((f.name, f.getvalue()) for f in uploaded))
 
     if raw_df.empty:
@@ -105,25 +154,24 @@ def main() -> None:
     detected_region = detect_region_code(raw_df, guessed_map.get("Country"))
 
     with st.sidebar:
-        st.header("Report Focus")
+        st.markdown("##### Report Controls")
         region_keys = list(regions_cfg.keys())
         region_code = st.selectbox(
             "Market",
             region_keys,
             index=region_keys.index(detected_region) if detected_region in region_keys else 0,
-            format_func=lambda k: regions_cfg[k]["name"],
+            format_func=lambda k: f"{regions_cfg[k]['flag']} {regions_cfg[k]['name']}",
         )
         reg = regions_cfg[region_code]
         language = reg["language"]
 
-        # Advanced agency settings tucked neatly out of sight for non-tech clients
         with st.expander("Agency Settings (Optional)"):
             primary_brand_in = st.text_input("Brand Name", value=reg["primary_brand"])
             bcom_in = st.text_input("Brand Website(s)", value=", ".join(reg["bcom_domains"]))
             bcom_domains = tuple(d.strip() for d in bcom_in.split(",") if d.strip())
             sister_domains = tuple(reg.get("sister_domains", []))
             merge_sister = st.toggle(
-                f"Combine Global Brand ({', '.join(reg.get('sister_brands', []))}) with {primary_brand_in}",
+                f"Merge Global Brand ({', '.join(reg.get('sister_brands', []))}) into {primary_brand_in}",
                 value=False,
             )
             exclude_errors = st.toggle("Ignore Blank / 'No Response' Rows", value=True)
@@ -147,7 +195,7 @@ def main() -> None:
         st.error("Could not find the Prompt or LLM Response columns. Open 'Agency Settings' on the left to map them.")
         return
 
-    with st.spinner("Checking data quality & preparing report..."):
+    with st.spinner("Auditing data quality..."):
         prepared_df, audit = _prepare_and_audit(raw_df, json.dumps(col_map, sort_keys=True), language)
 
     clean_df = apply_hygiene_and_topic_fixes(
@@ -161,7 +209,7 @@ def main() -> None:
         st.error("No valid answers remain after removing empty/error rows.")
         return
 
-    with st.spinner("Discovering brands mentioned in AI answers..."):
+    with st.spinner("Discovering brands in AI answers..."):
         prim_aliases = tuple(dict.fromkeys([primary_brand_in] + reg.get("primary_aliases", [])))
         discovered_df = _discover(
             clean_df,
@@ -169,66 +217,59 @@ def main() -> None:
             aliases=prim_aliases,
             sisters=tuple(reg.get("sister_brands", [])),
             language=language,
+            groups_json=json.dumps(reg.get("known_brand_groups", [])),
         )
 
-    # Simple Client-Friendly Filters in Sidebar
     all_dates = sorted(clean_df["Date_str"].unique().tolist())
     with st.sidebar:
-        selected_run = st.selectbox(
-            "Report Date (Snapshot)",
-            all_dates,
-            index=len(all_dates) - 1,
-            help="Shows KPIs for this date. If your file has multiple dates, we also compare it automatically against an earlier date below.",
-        )
-
+        selected_run = st.selectbox("Report Date", all_dates, index=len(all_dates) - 1)
         compare_run = None
         fair_l4l = True
         if len(all_dates) >= 2:
-            prev_options = [d for d in all_dates if d != selected_run]
-            default_prev = prev_options[-1]
-            compare_run = st.selectbox("Compare Against Earlier Date", prev_options, index=prev_options.index(default_prev))
+            prev_opts = [d for d in all_dates if d != selected_run]
+            compare_run = st.selectbox("Compare Against", prev_opts, index=len(prev_opts) - 1)
             fair_l4l = st.toggle(
-                "Fair Apples-to-Apples Comparison",
+                "Fair Apples-to-Apples Trend",
                 value=True,
-                help="Only compares questions that were asked in BOTH runs so added/removed questions never skew the trend.",
+                help="Only compares questions asked in BOTH runs so prompt additions never distort trends.",
             )
-
-        q_type = st.radio(
-            "Question Type",
-            ["All Questions", "Generic Shopping (Non-Branded)", "Branded Only"],
-            index=0,
-        )
 
         topic_opts = ["All Topics"] + sorted(clean_df["Topic"].unique().tolist())
         sel_topic = st.selectbox("Topic", topic_opts, index=0)
-
         plat_opts = ["All AI Platforms"] + sorted(clean_df["AI Platform"].unique().tolist())
         sel_plat = st.selectbox("AI Platform", plat_opts, index=0)
 
-    # 5 Clean, Plain-English Tabs
+    # Top Quick Scope Switcher (1-click flip between All / Generic Shopping / Branded)
+    scope_choice = st.segmented_control(
+        "Question Scope",
+        ["All Questions", "Generic Shopping (Non-Branded)", "Branded Questions"],
+        default="All Questions",
+        label_visibility="collapsed",
+    ) or "All Questions"
+
     tabs = st.tabs([
-        "📊 1. What's Happening",
-        "💬 2. Why It's Happening",
-        "🥊 3. Competitors",
-        "💡 4. Surprises & Opportunities",
-        "🛠️ 5. Data Health, Brands & Export",
+        "What's Happening",
+        "Why It's Happening",
+        "Competitors",
+        "Surprises & Wins",
+        "Data Health & Export",
     ])
 
-    # Render Brand Reviewer inside Tab 5 first so any user edits immediately feed Tabs 1-4
+    # Render Brand Editor inside Tab 5 first so edits feed Tabs 1–4 immediately
     with tabs[4]:
         verified_brands_df = render_brand_reviewer_section(discovered_df, region_code)
 
     brand_config = parse_brand_table_to_config(verified_brands_df, merge_sister_into_own=merge_sister)
     bcfg_json = json.dumps(brand_config, sort_keys=True)
 
-    with st.spinner("Analyzing AI answers and building your story..."):
-        analyzed_full, _ = _analyze(clean_df, bcfg_json, language)
+    with st.spinner("Building your executive report..."):
+        analyzed_full = _analyze(clean_df, bcfg_json, language)
 
-    # Apply simple client filters
+    # Filter cleanly
     base_mask = pd.Series(True, index=analyzed_full.index)
-    if q_type == "Generic Shopping (Non-Branded)":
+    if scope_choice == "Generic Shopping (Non-Branded)":
         base_mask &= analyzed_full["Branded / Non-Branded"] == "Non-Branded"
-    elif q_type == "Branded Only":
+    elif scope_choice == "Branded Questions":
         base_mask &= analyzed_full["Branded / Non-Branded"] == "Branded"
     if sel_topic != "All Topics":
         base_mask &= analyzed_full["Topic"] == sel_topic
@@ -238,17 +279,17 @@ def main() -> None:
     filtered_all_dates = analyzed_full[base_mask].copy()
     snapshot_df = filtered_all_dates[filtered_all_dates["Date_str"] == selected_run].copy()
 
-    # Compute snapshot metrics, citations, narrative matrix, and run comparison
+    # Hero Banner right at the top (rendered after we know exact snapshot row count)
+    # Place it cleanly inside Tab 1 header or via a placeholder above tabs — let's inject a clean summary header per-page!
+    # Instant slice aggregation (no second regex pass!)
     if not snapshot_df.empty:
-        _, snap_summary = _analyze(snapshot_df, bcfg_json, language)
+        snap_summary = summarize_analyzed_slice(snapshot_df, brand_config)
         brand_benchmark = snap_summary["brand_benchmark"]
         comention_df = snap_summary["comention_df"]
-
         comps_tuple = tuple(b for b, r in brand_config["role_map"].items() if r == "Competitor")
         citations_res = _citations(snapshot_df, bcom_domains, sister_domains, comps_tuple)
         kpis = compute_executive_kpis(snapshot_df, citation_sov_pct=citations_res["bcom_sov_pct"])
 
-        # For competitor narrative framing, prefer Non-Branded if available inside snapshot
         nb_snap = snapshot_df[snapshot_df["Branded / Non-Branded"] == "Non-Branded"]
         narr_input = nb_snap if len(nb_snap) >= 10 else snapshot_df
         mat_df, brand_sentences = build_brand_narrative_matrix(narr_input, brand_config, language=language, top_n_brands=10)
@@ -264,6 +305,13 @@ def main() -> None:
         run_comp = compute_run_comparison(filtered_all_dates, date_a=da, date_b=db, fair_l4l=fair_l4l)
 
     with tabs[0]:
+        render_hero_banner(
+            brand=brand_config["own_brand"],
+            market_label=f"{reg['flag']} {reg['name']}",
+            report_date=selected_run,
+            scope_label=scope_choice,
+            row_count=len(snapshot_df),
+        )
         plat_df, topic_df = render_happening_tab(
             filtered_df=snapshot_df,
             kpis=kpis,
@@ -305,7 +353,7 @@ def main() -> None:
         )
 
     with tabs[4]:
-        st.divider()
+        st.write("")
         render_setup_rest(
             filtered_df=snapshot_df,
             brand_config=brand_config,

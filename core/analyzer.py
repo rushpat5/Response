@@ -1,6 +1,7 @@
-"""Core brand visibility, stance, response style, and co-mention analytics (Client-Friendly Edition)."""
+"""Negation-aware brand visibility, recommendation tone, answer style, and fast slice aggregation."""
 from __future__ import annotations
 
+import json
 import re
 from collections import Counter, defaultdict
 from typing import Any, Dict, List, Tuple
@@ -38,11 +39,16 @@ def analyze_corpus(
     df: pd.DataFrame,
     brand_config: Dict[str, Any],
     language: str = "en",
-) -> Tuple[pd.DataFrame, Dict[str, Any]]:
-    """Analyze every AI answer for visibility, position, recommendation tone, and answer style."""
+) -> pd.DataFrame:
+    """
+    Single-pass row-level analysis storing per-row brand details as compact structured fields
+    so ANY filtered slice (Date, Topic, Platform, Branded/Non-Branded) aggregates instantly
+    without ever re-running regexes.
+    """
     lexicons = load_json_config("lexicons.json")
     lang_lex = lexicons.get(language, lexicons["en"])
 
+    neg_clean_re = re.compile(lang_lex.get("negated_clean_mask", r"(?!x)x"), re.IGNORECASE)
     rec_re = re.compile(lang_lex["recommendation"], re.IGNORECASE)
     cav_re = re.compile(lang_lex["caveat"], re.IGNORECASE)
     neg_re = re.compile(lang_lex["negative"], re.IGNORECASE)
@@ -50,9 +56,7 @@ def analyze_corpus(
     verdict_re = re.compile(lang_lex["verdict"], re.IGNORECASE)
 
     own_brand = brand_config["own_brand"]
-    brands_map = brand_config["brands_map"]
-    brand_pats = _compile_brand_patterns(brands_map)
-    all_brands = list(brand_pats.keys())
+    brand_pats = _compile_brand_patterns(brand_config["brands_map"])
 
     out = df.copy().reset_index(drop=True)
     n = len(out)
@@ -71,6 +75,8 @@ def analyze_corpus(
     brands_list_col: List[str] = []
     recommended_brands_col: List[str] = []
     archetype_col: List[str] = []
+    # Compact JSON per row: [{"b": name, "c": count, "r": rank, "s": stance}]
+    row_brand_meta: List[str] = []
 
     word_counts = np.zeros(n, dtype=int)
     has_table = np.zeros(n, dtype=bool)
@@ -80,20 +86,7 @@ def analyze_corpus(
     has_hedging = np.zeros(n, dtype=bool)
     has_verdict = np.zeros(n, dtype=bool)
 
-    brand_row_presence: Counter = Counter()
-    brand_total_mentions: Counter = Counter()
-    brand_pos_list: Dict[str, List[int]] = defaultdict(list)
-    brand_pos1_count: Counter = Counter()
-    brand_stance_counts: Dict[str, Counter] = {b: Counter() for b in all_brands}
-    brand_rec_rows: Counter = Counter()
-
-    comention_total: Counter = Counter()
-    comention_before_own: Counter = Counter()
-    comention_after_own: Counter = Counter()
-    displaced_by_pos1: Counter = Counter()
-
     bodies = out["clean_body"].fillna("").astype(str).tolist()
-    bnb_vals = out["Branded / Non-Branded"].fillna("").astype(str).tolist()
 
     for i, body in enumerate(bodies):
         word_counts[i] = len(body.split())
@@ -128,22 +121,19 @@ def analyze_corpus(
 
         segs = [s.strip() for s in SENT_SPLIT_RE.split(body) if len(s.strip()) >= 12]
         row_rec_brands: List[str] = []
+        row_records: List[Dict[str, Any]] = []
         own_row_stance = "Not Mentioned"
         own_row_sent = "Not Mentioned"
 
         for rank_idx, bname in enumerate(ordered_brands, start=1):
-            brand_row_presence[bname] += 1
-            brand_total_mentions[bname] += row_counts[bname]
-            brand_pos_list[bname].append(rank_idx)
-            if rank_idx == 1:
-                brand_pos1_count[bname] += 1
-
             bpat = brand_pats[bname]
-            b_text = " ".join(s for s in segs if bpat.search(s))
+            b_text_raw = " ".join(s for s in segs if bpat.search(s))
+            # Mask negated clean claims ("sin perfume / fragrance-free") BEFORE checking caveats/negatives!
+            b_text_masked = neg_clean_re.sub(" ", b_text_raw)
 
-            is_rec = bool(rec_re.search(b_text)) or (rank_idx == 1 and b_num and bool(rec_re.search(body[:350])))
-            is_cav = bool(cav_re.search(b_text))
-            is_neg = bool(neg_re.search(b_text))
+            is_rec = bool(rec_re.search(b_text_raw)) or (rank_idx == 1 and b_num and bool(rec_re.search(body[:350])))
+            is_cav = bool(cav_re.search(b_text_masked))
+            is_neg = bool(neg_re.search(b_text_masked))
 
             if is_neg:
                 stance = "Cautious / Concerns Raised"
@@ -151,21 +141,19 @@ def analyze_corpus(
             elif is_rec and not is_cav:
                 stance = "Strongly Recommended"
                 sent = "Positive"
-                brand_rec_rows[bname] += 1
                 row_rec_brands.append(bname)
             elif is_rec and is_cav:
                 stance = "Recommended (With a 'But...')"
                 sent = "Positive"
-                brand_rec_rows[bname] += 1
                 row_rec_brands.append(bname)
             elif is_cav:
                 stance = "Cautious / Concerns Raised"
-                sent = "Negative" if bool(re.search(r"\b(?:toxic|avoid|evitar|vermeiden|unika|rash|irritat|alerg)", b_text, re.I)) else "Neutral"
+                sent = "Neutral"
             else:
                 stance = "Neutral Mention"
                 sent = "Neutral"
 
-            brand_stance_counts[bname][stance] += 1
+            row_records.append({"b": bname, "c": row_counts[bname], "r": rank_idx, "s": stance})
 
             if bname == own_brand:
                 own_present[i] = True
@@ -179,25 +167,11 @@ def analyze_corpus(
         own_stance.append(own_row_stance)
         own_sentiment.append(own_row_sent)
         recommended_brands_col.append(", ".join(row_rec_brands))
+        row_brand_meta.append(json.dumps(row_records, ensure_ascii=False))
 
-        if own_brand in first_offsets:
-            own_off = first_offsets[own_brand]
-            for bname, boff in first_offsets.items():
-                if bname == own_brand:
-                    continue
-                comention_total[bname] += 1
-                if boff < own_off:
-                    comention_before_own[bname] += 1
-                else:
-                    comention_after_own[bname] += 1
-
-        if bnb_vals[i] == "Non-Branded" and ordered_brands and ordered_brands[0] != own_brand:
-            displaced_by_pos1[ordered_brands[0]] += 1
-
-        # Plain-English Response Style categories
         body_has_rec = bool(rec_re.search(body))
         if num_b == 0:
-            arch = "Parenting Advice Only (No Brands Named)"
+            arch = "Parenting Advice Only (No Brands)"
         elif num_b == 1 and own_present[i]:
             arch = f"Only {own_brand} Named"
         elif num_b == 1 and not own_present[i]:
@@ -205,7 +179,7 @@ def analyze_corpus(
         elif num_b >= 2 and body_has_rec and (b_bul or b_num or b_tbl):
             arch = "Shopping Shortlist ('Best For X')"
         elif num_b >= 2 and b_hdg_txt:
-            arch = "Cautious Comparison ('Depends on Baby')"
+            arch = "Balanced Comparison ('Depends on Baby')"
         else:
             arch = "General Multi-Brand Mention"
         archetype_col.append(arch)
@@ -223,6 +197,7 @@ def analyze_corpus(
     out["brands_found"] = brands_list_col
     out["recommended_brands"] = recommended_brands_col
     out["response_archetype"] = archetype_col
+    out["_brand_meta"] = row_brand_meta
     out["word_count"] = word_counts
     out["has_table"] = has_table
     out["has_bullets"] = has_bullets
@@ -230,62 +205,121 @@ def analyze_corpus(
     out["has_headings"] = has_headings
     out["has_hedging"] = has_hedging
     out["has_verdict"] = has_verdict
+    return out
 
-    total_all_mentions = sum(brand_total_mentions.values())
+
+def summarize_analyzed_slice(
+    df: pd.DataFrame,
+    brand_config: Dict[str, Any],
+) -> Dict[str, pd.DataFrame]:
+    """Instantly aggregate Brand Benchmark & Co-Mentions for any filtered slice (milliseconds!)."""
+    if df.empty:
+        return {"brand_benchmark": pd.DataFrame(), "comention_df": pd.DataFrame()}
+
+    own_brand = brand_config["own_brand"]
+    all_brands = list(brand_config["brands_map"].keys())
+    role_map = brand_config["role_map"]
+    n = len(df)
+
+    b_pres: Counter = Counter()
+    b_ment: Counter = Counter()
+    b_pos: Dict[str, List[int]] = defaultdict(list)
+    b_pos1: Counter = Counter()
+    b_rec: Counter = Counter()
+    b_stance: Dict[str, Counter] = {b: Counter() for b in all_brands}
+
+    co_tot: Counter = Counter()
+    co_bef: Counter = Counter()
+    disp1: Counter = Counter()
+
+    bnb_vals = df["Branded / Non-Branded"].tolist()
+    meta_vals = df["_brand_meta"].tolist()
+
+    for bnb, m_str in zip(bnb_vals, meta_vals):
+        recs = json.loads(m_str)
+        if not recs:
+            continue
+        own_rank = None
+        for rec in recs:
+            bn = rec["b"]
+            if bn not in role_map:
+                continue
+            b_pres[bn] += 1
+            b_ment[bn] += rec["c"]
+            b_pos[bn].append(rec["r"])
+            if rec["r"] == 1:
+                b_pos1[bn] += 1
+            st = rec["s"]
+            b_stance[bn][st] += 1
+            if st.startswith("Strongly") or st.startswith("Recommended"):
+                b_rec[bn] += 1
+            if bn == own_brand:
+                own_rank = rec["r"]
+
+        if own_rank is not None:
+            for rec in recs:
+                bn = rec["b"]
+                if bn != own_brand and bn in role_map:
+                    co_tot[bn] += 1
+                    if rec["r"] < own_rank:
+                        co_bef[bn] += 1
+
+        if bnb == "Non-Branded" and recs[0]["b"] != own_brand:
+            disp1[recs[0]["b"]] += 1
+
+    tot_all_m = sum(b_ment.values())
     bench_rows = []
-    for bname in all_brands:
-        pres_cnt = brand_row_presence[bname]
-        ment_cnt = brand_total_mentions[bname]
-        pos_vals = brand_pos_list[bname]
-        rec_cnt = brand_rec_rows[bname]
-        sc = brand_stance_counts[bname]
+    for bn in all_brands:
+        pc = b_pres[bn]
+        mc = b_ment[bn]
+        rc = b_rec[bn]
+        sc = b_stance[bn]
         bench_rows.append({
-            "Brand": bname,
-            "Type": brand_config["role_map"].get(bname, "Competitor"),
-            "Answers Mentioned": pres_cnt,
-            "Mentioned In (%)": round(pres_cnt / n * 100, 1) if n else 0.0,
-            "Share of Brand Voice (%)": round(ment_cnt / total_all_mentions * 100, 1) if total_all_mentions else 0.0,
-            "Avg Order Named": round(float(np.mean(pos_vals)), 2) if pos_vals else np.nan,
-            "Named First (%)": round(brand_pos1_count[bname] / pres_cnt * 100, 1) if pres_cnt else 0.0,
-            "Recommended (% of All)": round(rec_cnt / n * 100, 1) if n else 0.0,
-            "Recommended When Mentioned (%)": round(rec_cnt / pres_cnt * 100, 1) if pres_cnt else 0.0,
+            "Brand": bn,
+            "Type": role_map.get(bn, "Competitor"),
+            "Answers Mentioned": pc,
+            "Mentioned In (%)": round(pc / n * 100, 1) if n else 0.0,
+            "Share of Brand Voice (%)": round(mc / tot_all_m * 100, 1) if tot_all_m else 0.0,
+            "Avg Order Named": round(float(np.mean(b_pos[bn])), 2) if b_pos[bn] else np.nan,
+            "Named First (%)": round(b_pos1[bn] / pc * 100, 1) if pc else 0.0,
+            "Recommended (% of All)": round(rc / n * 100, 1) if n else 0.0,
+            "Recommended When Mentioned (%)": round(rc / pc * 100, 1) if pc else 0.0,
             "Strongly Recommended": sc["Strongly Recommended"],
             "Recommended (With a 'But...')": sc["Recommended (With a 'But...')"],
             "Cautious / Concerns Raised": sc["Cautious / Concerns Raised"],
             "Neutral Mention": sc["Neutral Mention"],
         })
-    brand_benchmark_df = pd.DataFrame(bench_rows).sort_values("Mentioned In (%)", ascending=False).reset_index(drop=True)
+    bench_df = pd.DataFrame(bench_rows).sort_values("Mentioned In (%)", ascending=False).reset_index(drop=True)
 
-    own_rows_total = int(own_present.sum())
-    comention_rows = []
-    for bname in all_brands:
-        if bname == own_brand:
+    own_tot = int(df["own_present"].sum())
+    com_rows = []
+    for bn in all_brands:
+        if bn == own_brand:
             continue
-        co = comention_total[bname]
-        bef = comention_before_own[bname]
-        disp = displaced_by_pos1[bname]
-        if co > 0 or disp > 0:
-            comention_rows.append({
-                "Competitor": bname,
+        co = co_tot[bn]
+        bf = co_bef[bn]
+        dp = disp1[bn]
+        if co > 0 or dp > 0:
+            com_rows.append({
+                "Competitor": bn,
                 "Appears Alongside Us": co,
-                "% of Our Answers": round(co / own_rows_total * 100, 1) if own_rows_total else 0.0,
-                "Named BEFORE Us": bef,
-                "Named Before Us (%)": round(bef / co * 100, 1) if co else 0.0,
-                "Takes #1 Spot on Generic Questions": disp,
-                "Recommended When Mentioned (%)": round(brand_rec_rows[bname] / brand_row_presence[bname] * 100, 1) if brand_row_presence[bname] else 0.0,
+                "% of Our Answers": round(co / own_tot * 100, 1) if own_tot else 0.0,
+                "Named BEFORE Us": bf,
+                "Named Before Us (%)": round(bf / co * 100, 1) if co else 0.0,
+                "Takes #1 Spot on Generic Questions": dp,
+                "Recommended When Mentioned (%)": round(b_rec[bn] / b_pres[bn] * 100, 1) if b_pres[bn] else 0.0,
             })
-    comention_df = pd.DataFrame(comention_rows).sort_values("Takes #1 Spot on Generic Questions", ascending=False).reset_index(drop=True) if comention_rows else pd.DataFrame()
-
-    return out, {"brand_benchmark": brand_benchmark_df, "comention_df": comention_df}
+    com_df = pd.DataFrame(com_rows).sort_values("Takes #1 Spot on Generic Questions", ascending=False).reset_index(drop=True) if com_rows else pd.DataFrame()
+    return {"brand_benchmark": bench_df, "comention_df": com_df}
 
 
 def compute_executive_kpis(df: pd.DataFrame, citation_sov_pct: float = 0.0) -> Dict[str, Any]:
-    """Compute plain-English KPI cards mapped to official Nexus RAG thresholds."""
+    """Compute plain-English KPIs + Branded vs Generic sub-splits."""
     n = len(df)
     if n == 0:
         return {}
 
-    presence_pct = float(df["own_present"].mean() * 100)
+    pres_pct = float(df["own_present"].mean() * 100)
     tot_m = int(df["total_tracked_mentions"].sum())
     own_m = int(df["own_mentions"].sum())
     sov_pct = (own_m / tot_m * 100) if tot_m > 0 else 0.0
@@ -299,6 +333,14 @@ def compute_executive_kpis(df: pd.DataFrame, citation_sov_pct: float = 0.0) -> D
     cautious_pct = float((pres["own_stance"] == "Cautious / Concerns Raised").mean() * 100) if n_pres else 0.0
     neg_pct = float((pres["own_sentiment"] == "Negative").mean() * 100) if n_pres else 0.0
     fav_pct = float(((pres["own_sentiment"] == "Positive").sum() + 0.5 * (pres["own_sentiment"] == "Neutral").sum()) / n_pres * 100) if n_pres else 0.0
+
+    # Branded vs Generic split for transparent context inside KPI cards
+    nb = df[df["Branded / Non-Branded"] == "Non-Branded"]
+    br = df[df["Branded / Non-Branded"] == "Branded"]
+    nb_pres = round(float(nb["own_present"].mean() * 100), 1) if len(nb) else None
+    br_pres = round(float(br["own_present"].mean() * 100), 1) if len(br) else None
+    nb_pos1 = round(float(nb[nb["own_present"]]["own_pos1"].mean() * 100), 1) if len(nb[nb["own_present"]]) else None
+    br_pos1 = round(float(br[br["own_present"]]["own_pos1"].mean() * 100), 1) if len(br[br["own_present"]]) else None
 
     def status_high(v: float, lo: float, hi: float) -> Tuple[str, str]:
         if v > hi:
@@ -318,12 +360,12 @@ def compute_executive_kpis(df: pd.DataFrame, citation_sov_pct: float = 0.0) -> D
 
     return {
         "rows": n,
-        "presence": {"value": round(presence_pct, 1), "status": status_high(presence_pct, 55, 75), "target": "Goal: >75%"},
-        "brand_sov": {"value": round(sov_pct, 1), "status": status_high(sov_pct, 20, 30), "target": "Goal: >30%"},
-        "pos1": {"value": round(pos1_pct, 1), "status": status_high(pos1_pct, 50, 70), "target": "Goal: >70%"},
-        "avg_pos": {"value": round(avg_pos, 2) if not np.isnan(avg_pos) else None, "status": status_pos(avg_pos), "target": "Goal: <1.5"},
-        "citation_sov": {"value": round(citation_sov_pct, 1), "status": status_high(citation_sov_pct, 1.0, 2.0), "target": "Goal: >2%"},
-        "favorability": {"value": round(fav_pct, 1), "status": status_high(fav_pct, 50, 55), "target": "Goal: >55%"},
+        "presence": {"value": round(pres_pct, 1), "status": status_high(pres_pct, 55, 75), "target": "Goal >75%", "nb": nb_pres, "br": br_pres},
+        "brand_sov": {"value": round(sov_pct, 1), "status": status_high(sov_pct, 20, 30), "target": "Goal >30%"},
+        "pos1": {"value": round(pos1_pct, 1), "status": status_high(pos1_pct, 50, 70), "target": "Goal >70%", "nb": nb_pos1, "br": br_pos1},
+        "avg_pos": {"value": round(avg_pos, 2) if not np.isnan(avg_pos) else None, "status": status_pos(avg_pos), "target": "Goal <1.5"},
+        "citation_sov": {"value": round(citation_sov_pct, 1), "status": status_high(citation_sov_pct, 1.0, 2.0), "target": "Goal >2%"},
+        "favorability": {"value": round(fav_pct, 1), "status": status_high(fav_pct, 50, 55), "target": "Goal >55%"},
         "rec_overall": round(rec_overall, 1),
         "rec_when_mentioned": round(rec_when_mentioned, 1),
         "cautious_pct": round(cautious_pct, 1),
@@ -340,7 +382,7 @@ def compute_simple_breakdown(df: pd.DataFrame, group_col: str) -> pd.DataFrame:
         own_m = int(g["own_mentions"].sum())
         rows.append({
             group_col: key,
-            "Questions": n,
+            "Answers": n,
             "Visible (%)": round(g["own_present"].mean() * 100, 1) if n else 0.0,
             "Named First (%)": round(pres["own_pos1"].mean() * 100, 1) if len(pres) else 0.0,
             "Recommended (%)": round(g["own_recommended"].mean() * 100, 1) if n else 0.0,
