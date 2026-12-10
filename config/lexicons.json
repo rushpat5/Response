@@ -165,7 +165,20 @@
       "com",
       "www",
       "org"
-    ]
+    ],
+    "proof_points": {
+      "Independent Consumer Test (Which? / Lab)": "\\b(?:which\\?|consumer\\s+reports|independent\\s+test|lab\\s+test|clinical\\s+test|best\\s+buy\\s+award|mumsnet\\s+award|madeformums)\\b",
+      "Certifications (OEKO-TEX / Dermatest / SHA)": "\\b(?:oeko[\\-\\s]?tex|skin\\s+health\\s+alliance|dermatest|fsc\\b|nordic\\s+swan|eu\\s+ecolabel|dermatologically\\s+tested|allergy\\s+uk)\\b",
+      "0% / Free-From Claim (Fragrance/Chlorine/Lotion)": "\\b(?:fragrance[\\-\\s]?free|perfume[\\-\\s]?free|lotion[\\-\\s]?free|chlorine[\\-\\s]?free|tcf\\b|0%\\s*(?:perfume|fragrance|lotion|latex)|free\\s+(?:of|from)\\s+(?:perfume|fragrance|lotion|chlorine|paraben))\\b",
+      "Contains Lotion / Perfume / Petrolatum": "\\b(?:contains?\\s+(?:lotion|perfume|fragrance|petrolatum)|added\\s+(?:lotion|fragrance|perfume)|lightly\\s+scented|has\\s+(?:a\\s+)?(?:lotion|fragrance|perfume))\\b",
+      "12-Hour / Overnight Dryness Claim": "\\b(?:12[\\-\\s]?hour|all\\s+night|through\\s+the\\s+night|overnight\\s+protection|overnight\\s+dryness)\\b",
+      "Design Features (Wetness Indicator / Umbilical / Pocket)": "\\b(?:wetness\\s+indicator|umbilical|navel\\s+cut|stop\\s*&\\s*protect|blowout\\s+barrier|leg\\s+cuff|stretchy\\s+waist)\\b",
+      "Pediatrician / Hospital / Midwife Backing": "\\b(?:pediatrician|paediatrician|midwife|midwives|hospital|nhs|maternity\\s+ward)\\b",
+      "Price Friction (More Expensive / Premium Cost)": "\\b(?:more\\s+expensive|pricier|pricey|higher\\s+price|costly|steep\\s+price|premium\\s+price|expensive\\s+compared)\\b",
+      "Budget / Supermarket Value Claim": "\\b(?:budget|affordable|cheap\\w*|value\\s+for\\s+money|supermarket|own[\\-\\s]?brand|half\\s+the\\s+price|low[\\-\\s]?cost)\\b",
+      "Eco / Plant-Based / Biodegradable Claim": "\\b(?:plant[\\-\\s]?based|biodegradable|organic\\s+cotton|bamboo|compostable|sustainable|eco[\\-\\s]?friendly)\\b"
+    },
+    "skepticism": "\\b(?:no\\s+independent\\s+(?:studies|proof|evidence|data)|cannot\\s+(?:confirm|verify|prove)|no\\s+definitive\\s+proof|not\\s+been\\s+independently\\s+verified|no\\s+publicly\\s+available\\s+evidence|depends\\s+(?:heavily\\s+)?on\\s+(?:each|your)\\s+baby|varies\\s+by\\s+baby|manufacturer(?:'s)?\\s+claim|self[\\-\\s]?reported|no\\s+single\\s+brand\\s+is\\s+(?:universally\\s+)?best)\\b"
   },
   "es": {
     "negated_clean_mask": "\\b(?:sin|libre\\w*\\s+de|exent[oa]\\w*\\s+de|no\\s+contiene\\w*|no\\s+lleva\\w*|no\\s+a[nñ]ade\\w*|0%|cero)\\s+(?:\\w+\\s+){0,3}(?:loci[oó]n|perfume\\w*|fragancia\\w*|paraben\\w*|petrolat\\w*|qu[ií]mic\\w*|cloro|ftalat\\w*|l[aá]tex|tinte\\w*|t[oó]xic\\w*|al[eé]rgen\\w*|aceite\\w*)",
@@ -352,7 +365,20 @@
       "suele",
       "otros",
       "otras"
-    ]
+    ],
+    "proof_points": {
+      "Independent Consumer Test (OCU / Lab)": "\\b(?:ocu\\b|estudio\\s+independiente|an[aá]lisis\\s+de\\s+laboratorio|pruebas?\\s+cl[ií]nicas?|puntuaci[oó]n\\s+de\\s+\\d|nota\\s+media)\\b",
+      "Certifications (OEKO-TEX / SHA / Dermatest)": "\\b(?:oeko[\\-\\s]?tex|skin\\s+health\\s+alliance|dermatest|fsc\\b|ecolabel|dermatol[oó]gicamente\\s+testad|testad[oa]s?\\s+dermatol|certificaci[oó]n)\\b",
+      "0% / Free-From Claim (Sin Perfume/Cloro/Loción)": "\\b(?:sin\\s+(?:perfume|fragancia|loci[oó]n|cloro|paraben|l[aá]tex)|0%\\s*(?:perfume|fragancia|loci[oó]n)|libre\\w*\\s+de\\s+(?:perfume|cloro|loci[oó]n|t[oó]xic)|tcf\\b|no\\s+contiene\\w*\\s+(?:perfume|loci[oó]n|cloro))\\b",
+      "Contains Lotion / Perfume / Petrolatum": "\\b(?:contiene\\w*\\s+(?:\\w+\\s+){0,2}(?:loci[oó]n|perfume|fragancia|petrolat|b[aá]lsamo)|lleva\\w*\\s+(?:\\w+\\s+){0,2}(?:loci[oó]n|perfume|fragancia)|a[nñ]ade\\w*\\s+(?:loci[oó]n|perfume))\\b",
+      "12-Hour / Overnight Dryness Claim": "\\b(?:12\\s*horas|toda\\s+la\\s+noche|protecci[oó]n\\s+nocturna|sequedad\\s+nocturna)\\b",
+      "Design Features (Indicador Humedad / Ombligo / Barrera)": "\\b(?:indicador\\s+de\\s+humedad|cord[oó]n\\s+umbilical|ombligo|barrera\\s+antifugas|stop\\s*&\\s*protect|bolsillo\\s+antifugas|canales\\s+de\\s+aire)\\b",
+      "Pediatrician / Hospital / Midwife Backing": "\\b(?:pediatra\\w*|hospital\\w*|maternidad|matrona\\w*|profesionales\\s+de\\s+la\\s+salud)\\b",
+      "Price Friction (Más Caro / Precio Alto)": "\\b(?:m[aá]s\\s+car[oa]s?|precio\\s+(?:alto|elevado|superior)|gama\\s+alta|menos\\s+econ[oó]mic|costos[oa]|caro\\s+en\\s+comparaci[oó]n)\\b",
+      "Budget / Supermarket Value Claim": "\\b(?:econ[oó]mic\\w*|barat\\w*|calidad[\\-\\s]precio|asequible\\w*|marca\\s+blanca|supermercado|presupuesto|mejor\\s+precio)\\b",
+      "Eco / Plant-Based / Biodegradable Claim": "\\b(?:ecol[oó]gic\\w*|biodegradable\\w*|algod[oó]n\\s+org[aá]nic|bamb[uú]|origen\\s+vegetal|celulosa\\s+certificada|sostenible)\\b"
+    },
+    "skepticism": "\\b(?:no\\s+hay\\s+(?:pruebas|estudios|evidencia)|no\\s+existe\\s+(?:evidencia|un\\s+estudio|una\\s+prueba)|no\\s+se\\s+puede\\s+(?:confirmar|afirmar|garantizar|demostrar)|no\\s+demuestra\\w*|sin\\s+estudios\\s+independientes|ninguna\\s+de\\s+las\\s+fuentes|no\\s+consta|no\\s+confirma|seg[uú]n\\s+el\\s+propio\\s+fabricante|trata\\s+con\\s+cautela|no\\s+significa\\s+necesariamente)\\b"
   },
   "fr": {
     "negated_clean_mask": "\\b(?:sans|exempt\\w*\\s+de|ne\\s+contient\\s+pas\\s+de?|0%|z[eé]ro)\\s+(?:\\w+\\s+){0,3}(?:lotion|parfum\\w*|parab[eè]ne\\w*|p[eé]trolatum|chimique\\w*|chlore|phtalate\\w*|latex|toxique\\w*|allerg[eè]ne\\w*)",
@@ -477,7 +503,20 @@
       "comme",
       "com",
       "www"
-    ]
+    ],
+    "proof_points": {
+      "Independent Consumer Test (60 Millions / Que Choisir / ANSES)": "\\b(?:60\\s+millions|que\\s+choisir|anses|test\\s+ind[eé]pendant|laboratoire\\s+ind[eé]pendant|[eé]tude\\s+clinique)\\b",
+      "Certifications (OEKO-TEX / Dermatest / Ecolabel)": "\\b(?:oeko[\\-\\s]?tex|skin\\s+health\\s+alliance|dermatest|fsc\\b|ecolabel|test[eé]\\w*\\s+dermatologiquement|certifi[eé])\\b",
+      "0% / Free-From Claim (Sans Parfum/Chlore/Lotion)": "\\b(?:sans\\s+(?:parfum|chlore|lotion|parab[eè]ne|latex|substances?\\s+toxique)|0%\\s*(?:parfum|lotion)|tcf\\b|ne\\s+contient\\s+pas\\s+de\\s+(?:parfum|lotion|chlore))\\b",
+      "Contains Lotion / Perfume / Petrolatum": "\\b(?:contient\\s+(?:de\\s+la\\s+)?(?:lotion|parfum|p[eé]trolatum)|avec\\s+(?:lotion|parfum)|l[eé]g[eè]rement\\s+parfum)\\b",
+      "12-Hour / Overnight Dryness Claim": "\\b(?:12\\s*heures|toute\\s+la\\s+nuit|protection\\s+de\\s+nuit|au\\s+sec\\s+la\\s+nuit)\\b",
+      "Design Features (Indicateur d'Humidité / Ombilic / Barrière)": "\\b(?:indicateur\\s+d['’]humidit[eé]|cordon\\s+ombilical|d[eé]coupe\\s+ombilicale|poche\\s+stop|barri[eè]re\\s+anti[\\-\\s]?fuite)\\b",
+      "Pediatrician / Hospital / Midwife Backing": "\\b(?:p[eé]diatre\\w*|sage[\\-\\s]?femme|maternit[eé]|h[oô]pital|professionnels\\s+de\\s+sant[eé])\\b",
+      "Price Friction (Plus Cher / Prix Élevé)": "\\b(?:plus\\s+cher|prix\\s+[eé]lev[eé]|co[uû]teu\\w*|haut\\s+de\\s+gamme|budget\\s+[eé]lev[eé])\\b",
+      "Budget / Supermarket Value Claim": "\\b(?:[eé]conomique\\w*|pas\\s+cher|rapport\\s+qualit[eé][\\-\\s]prix|abordable|petit\\s+prix|marque\\s+distributeur|supermarch[eé])\\b",
+      "Eco / Plant-Based / Biodegradable Claim": "\\b(?:[eé]cologique\\w*|bio\\b|biologique|coton\\s+bio|origine\\s+v[eé]g[eé]tale|biod[eé]gradable|cellulose\\s+naturelle)\\b"
+    },
+    "skepticism": "\\b(?:aucune\\s+[eé]tude\\s+ind[eé]pendante|pas\\s+de\\s+preuve\\s+ind[eé]pendante|ne\\s+permet\\s+pas\\s+de\\s+(?:confirmer|prouver)|impossible\\s+de\\s+(?:confirmer|v[eé]rifier)|selon\\s+la\\s+marque\\s+elle[\\-\\s]?m[eê]me|sans\\s+preuve\\s+scientifique|ne\\s+garantit\\s+pas|aucune\\s+source\\s+ind[eé]pendante)\\b"
   },
   "de": {
     "negated_clean_mask": "\\b(?:ohne|frei\\s+von|enth[aä]lt\\s+kein\\w*|0%|null)\\s+(?:\\w+\\s+){0,3}(?:lotion|parf[uü]m\\w*|duftstoff\\w*|paraben\\w*|petrolatum|chemikal\\w*|chlor|latex|schadstoff\\w*)|\\b(?:parf[uü]m|chlor|lotion|schadstoff)frei\\w*\\b",
@@ -600,7 +639,20 @@
       "als",
       "com",
       "www"
-    ]
+    ],
+    "proof_points": {
+      "Independent Consumer Test (ÖKO-TEST / Stiftung Warentest)": "\\b(?:[oö]ko[\\-\\s]?test|stiftung\\s+warentest|testsieger|unabh[aä]ngige\\w*\\s+test|labortest|klinisch\\s+getestet)\\b",
+      "Certifications (OEKO-TEX / Blauer Engel / Dermatest)": "\\b(?:oeko[\\-\\s]?tex|skin\\s+health\\s+alliance|dermatest|fsc\\b|blauer\\s+engel|nordic\\s+swan|dermatologisch\\s+getestet)\\b",
+      "0% / Free-From Claim (Parfümfrei / Chlorfrei / Ohne Lotion)": "\\b(?:parf[uü]mfrei|chlorfrei|lotionfrei|ohne\\s+(?:parf[uü]m|chlor|lotion|duftstoff|latex)|frei\\s+von\\s+(?:parf[uü]m|chlor|lotion|schadstoff)|tcf\\b|0%\\s*parf[uü]m)\\b",
+      "Contains Lotion / Perfume / Petrolatum": "\\b(?:enth[aä]lt\\s+(?:\\w+\\s+){0,2}(?:lotion|parf[uü]m|duftstoff|petrolatum)|mit\\s+(?:lotion|parf[uü]m))\\b",
+      "12-Hour / Overnight Dryness Claim": "\\b(?:12\\s*stunden|[uü]ber\\s+nacht|die\\s+ganze\\s+nacht|durchschlafen)\\b",
+      "Design Features (Urinindikator / Nabelausschnitt / Stop&Protect)": "\\b(?:urinindikator|n[aä]sseindikator|nabelausschnitt|stop\\s*&\\s*protect|auslaufschutz|bauchb[uü]ndchen)\\b",
+      "Pediatrician / Hospital / Midwife Backing": "\\b(?:kinderarzt|kinder[aä]rzt\\w*|hebamme\\w*|klinik|krankenhaus|geburtsklinik)\\b",
+      "Price Friction (Teurer / Höherer Preis)": "\\b(?:teurer|h[oö]herer\\s+preis|preisintensiv|hochpreisig|vergleichsweise\\s+teuer)\\b",
+      "Budget / Supermarket Value Claim": "\\b(?:g[uü]nstig\\w*|preiswert\\w*|preis[\\-\\s]leistung|eigenmarke\\w*|drogerie|discounter)\\b",
+      "Eco / Plant-Based / Biodegradable Claim": "\\b(?:[oö]ko[\\-\\s]?windel|pflanzlich|bio[\\-\\s]?baumwolle|biologisch\\s+abbaubar|nachhaltig|zellulose)\\b"
+    },
+    "skepticism": "\\b(?:keine\\s+unabh[aä]ngigen\\s+(?:studien|belege|beweise)|l[aä]sst\\s+sich\\s+nicht\\s+(?:best[aä]tigen|belegen)|nicht\\s+unabh[aä]ngig\\s+(?:gepr[uü]ft|best[aä]tigt)|laut\\s+herstellerangaben|kein\\s+wissenschaftlicher\\s+beleg|keine\\s+eindeutigen\\s+beweise)\\b"
   },
   "pl": {
     "negated_clean_mask": "\\b(?:bez|woln\\w*\\s+od|nie\\s+zawiera\\w*|0%)\\s+(?:\\w+\\s+){0,3}(?:balsam\\w*|perfum\\w*|zapach\\w*|paraben\\w*|wazelin\\w*|chemiczn\\w*|chlor\\w*|lateks\\w*|toksyczn\\w*)",
@@ -718,7 +770,20 @@
       "jako",
       "com",
       "www"
-    ]
+    ],
+    "proof_points": {
+      "Independent Consumer Test (IMiD / UOKiK / Lab)": "\\b(?:instytut\\s+matki\\s+i\\s+dziecka|imid\\b|uokik|niezale[zż]n\\w*\\s+badan|test\\w*\\s+klinicz)\\b",
+      "Certifications (OEKO-TEX / Dermatest / SHA)": "\\b(?:oeko[\\-\\s]?tex|skin\\s+health\\s+alliance|dermatest|fsc\\b|ecolabel|testowan\\w*\\s+dermatologicznie|certyfikat)\\b",
+      "0% / Free-From Claim (Bez Zapachu/Chloru/Balsamu)": "\\b(?:bez\\s+(?:zapachu|perfum|chloru|balsamu|lateksu)|0%\\s*(?:perfum|zapachu)|woln\\w*\\s+od\\s+(?:chloru|perfum)|tcf\\b)\\b",
+      "Contains Lotion / Perfume / Petrolatum": "\\b(?:zawiera\\w*\\s+(?:\\w+\\s+){0,2}(?:balsam|perfum|zapach|wazelin)|z\\s+dodatkiem\\s+(?:balsamu|zapachu))\\b",
+      "12-Hour / Overnight Dryness Claim": "\\b(?:12\\s*godzin|ca[lł][aą]\\s+noc|na\\s+noc|ochrona\\s+nocna)\\b",
+      "Design Features (Wskaźnik Wilgotności / Wycięcie na Pępek)": "\\b(?:wska[zź]nik\\s+wilgotno[sś]ci|wyci[eę]cie\\s+na\\s+p[eę]pek|kieszonka\\s+stop|falbanki\\s+ochronne)\\b",
+      "Pediatrician / Hospital / Midwife Backing": "\\b(?:pediatr\\w*|po[lł]o[zż]n\\w*|szpital\\w*|oddzia[lł]\\s+noworodkowy)\\b",
+      "Price Friction (Droższe / Wysoka Cena)": "\\b(?:dro[zż]sz\\w*|wysok\\w*\\s+cen\\w*|wy[zż]sz\\w*\\s+cen\\w*|kosztown\\w*)\\b",
+      "Budget / Supermarket Value Claim": "\\b(?:tani\\w*|ekonomiczn\\w*|stosunek\\s+jako[sś]ci\\s+do\\s+ceny|marka\\s+w[lł]asna|dyskont|bud[zż]et)\\b",
+      "Eco / Plant-Based / Biodegradable Claim": "\\b(?:ekologiczn\\w*|biodegradowaln\\w*|bawe[lł]n\\w*\\s+organicz|bambus\\w*|pochodzenia\\s+ro[sś]linnego)\\b"
+    },
+    "skepticism": "\\b(?:brak\\s+niezale[zż]nych\\s+(?:bada[nń]|dowod[oó]w)|nie\\s+mo[zż]na\\s+(?:potwierdzi[cć]|jednoznacznie\\s+stwierdzi[cć])|nie\\s+ma\\s+dowod[oó]w|wed[lł]ug\\s+deklaracji\\s+producenta|brak\\s+publicznych\\s+danych)\\b"
   },
   "ro": {
     "negated_clean_mask": "\\b(?:f[aă]r[aă]|nu\\s+con[tț]in\\w*|lipsit\\w*\\s+de|0%)\\s+(?:\\w+\\s+){0,3}(?:lo[tț]iune|parfum\\w*|paraben\\w*|petrolat|chimic\\w*|clor|latex|toxic\\w*)",
@@ -834,6 +899,19 @@
       "însă",
       "com",
       "www"
-    ]
+    ],
+    "proof_points": {
+      "Independent Consumer Test (Lab / Clinical)": "\\b(?:test\\w*\\s+independent|studi\\w*\\s+clinic|test\\w*\\s+de\\s+laborator|evaluar\\w*\\s+independent)\\b",
+      "Certifications (OEKO-TEX / Dermatest / SHA)": "\\b(?:oeko[\\-\\s]?tex|skin\\s+health\\s+alliance|dermatest|fsc\\b|ecolabel|testat\\w*\\s+dermatologic|certific)\\b",
+      "0% / Free-From Claim (Fără Parfum/Clor/Loțiune)": "\\b(?:f[aă]r[aă]\\s+(?:parfum|clor|lo[tț]iune|latex|parabeni)|0%\\s*(?:parfum|lo[tț]iune)|nu\\s+con[tț]in\\w*\\s+(?:parfum|clor|lo[tț]iune)|tcf\\b)\\b",
+      "Contains Lotion / Perfume / Petrolatum": "\\b(?:con[tț]in\\w*\\s+(?:\\w+\\s+){0,2}(?:lo[tț]iune|parfum|petrolat)|cu\\s+(?:lo[tț]iune|parfum))\\b",
+      "12-Hour / Overnight Dryness Claim": "\\b(?:12\\s*ore|toat[aă]\\s+noaptea|protec[tț]ie\\s+pe\\s+timp\\s+de\\s+noapte)\\b",
+      "Design Features (Indicator Umezeală / Decupaj Ombilic)": "\\b(?:indicator\\s+de\\s+umezeal[aă]|decupaj\\s+(?:pentru\\s+)?ombilic|buzunar\\s+stop|bariere\\s+anti[\\-\\s]?scurgeri)\\b",
+      "Pediatrician / Hospital / Midwife Backing": "\\b(?:pediatr\\w*|medic\\w*|maternitate|spital)\\b",
+      "Price Friction (Mai Scump / Preț Ridicat)": "\\b(?:mai\\s+scump\\w*|pre[tț]\\s+(?:ridicat|mare|mai\\s+mare)|costisitor)\\b",
+      "Budget / Supermarket Value Claim": "\\b(?:accesibil\\w*|ieftin\\w*|economic\\w*|raport\\s+calitate[\\-\\s]pre[tț]|marc[aă]\\s+proprie|supermarket)\\b",
+      "Eco / Plant-Based / Biodegradable Claim": "\\b(?:ecologic\\w*|biodegradabil\\w*|bumbac\\s+organic|bambus|origine\\s+vegetal[aă]|sustenabil)\\b"
+    },
+    "skepticism": "\\b(?:nu\\s+exist[aă]\\s+(?:studii|dovezi)\\s+independente|nu\\s+se\\s+poate\\s+(?:confirma|dovedi)|f[aă]r[aă]\\s+dovezi\\s+independente|potrivit\\s+produc[aă]torului|nu\\s+garanteaz[aă])\\b"
   }
 }
