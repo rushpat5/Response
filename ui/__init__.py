@@ -1,1 +1,1 @@
-"""Modern Executive UI components for Nexus GEO Studio."""
+"""Editorial Executive UI for Nexus GEO Reader."""

@@ -1,6 +1,7 @@
-"""Nexus Response Forensics Workbench — Deep Qualitative & Structural Analysis of Raw LLM Answers."""
+"""Nexus GEO Response Reader — Clean Editorial Deep-Dive Workbench (UK, ES, FR, DE, PL, RO)."""
 from __future__ import annotations
 
+import html
 import json
 from typing import Any, Dict, Tuple
 
@@ -8,7 +9,7 @@ import pandas as pd
 import streamlit as st
 
 from core.coverage import apply_hygiene_and_topic_fixes, compute_coverage_audit
-from core.discovery import discover_brands_freeflow, parse_brand_table_to_config
+from core.discovery import discover_brands_hybrid, parse_brand_table_to_config
 from core.forensics import enrich_responses
 from core.loader import (
     detect_region_code,
@@ -17,23 +18,22 @@ from core.loader import (
     prepare_dataset,
     read_uploaded_files,
 )
-from ui.styles import inject_studio_css, render_hero_banner
-from ui.tab_battleground import render_battleground_tab
-from ui.tab_claims import render_claims_tab
-from ui.tab_contrast import render_contrast_tab
-from ui.tab_diff import render_diff_tab
-from ui.tab_sources_export import render_brand_drawer, render_sources_and_export_tab
+from ui.styles import inject_editorial_css
+from ui.view_blindspots import render_blindspots_view
+from ui.view_changes_sources import render_brand_settings_drawer, render_changes_sources_view
+from ui.view_narrative import render_narrative_view
+from ui.view_rivals import render_rivals_view
 
 st.set_page_config(
-    page_title="Response Forensics — Nexus GEO Workbench",
-    page_icon="🔎",
+    page_title="GEO Response Reader",
+    page_icon="✦",
     layout="wide",
     initial_sidebar_state="expanded",
 )
 
 
 @st.cache_data(show_spinner=False)
-def _read_files(file_blobs: Tuple[Tuple[str, bytes], ...]) -> pd.DataFrame:
+def _read(file_blobs: Tuple[Tuple[str, bytes], ...]) -> pd.DataFrame:
     class _Mem:
         def __init__(self, n: str, b: bytes):
             self.name = n
@@ -47,7 +47,7 @@ def _read_files(file_blobs: Tuple[Tuple[str, bytes], ...]) -> pd.DataFrame:
 
 
 @st.cache_data(show_spinner=False)
-def _prepare_and_audit(raw_df: pd.DataFrame, col_map_json: str, language: str) -> Tuple[pd.DataFrame, Dict[str, Any]]:
+def _prep(raw_df: pd.DataFrame, col_map_json: str, language: str) -> Tuple[pd.DataFrame, Dict[str, Any]]:
     prepared = prepare_dataset(raw_df, col_map=json.loads(col_map_json), language=language)
     return prepared, compute_coverage_audit(prepared)
 
@@ -60,75 +60,90 @@ def _discover(
     sisters: Tuple[str, ...],
     language: str,
     groups_json: str,
+    known_json: str,
 ) -> pd.DataFrame:
-    return discover_brands_freeflow(
+    return discover_brands_hybrid(
         clean_df,
         primary,
         list(aliases),
         list(sisters),
         language=language,
         known_brand_groups=json.loads(groups_json),
+        known_category_brands=json.loads(known_json),
     )
 
 
 @st.cache_data(show_spinner=False)
-def _enrich(clean_df: pd.DataFrame, bcfg_json: str, language: str) -> pd.DataFrame:
-    return enrich_responses(clean_df, brand_config=json.loads(bcfg_json), language=language)
+def _enrich(
+    clean_df: pd.DataFrame,
+    bcfg_json: str,
+    language: str,
+    bcom_domains: Tuple[str, ...],
+    sister_domains: Tuple[str, ...],
+) -> pd.DataFrame:
+    return enrich_responses(
+        clean_df,
+        brand_config=json.loads(bcfg_json),
+        language=language,
+        bcom_domains=list(bcom_domains),
+        sister_domains=list(sister_domains),
+    )
 
 
 def main() -> None:
-    inject_studio_css()
+    inject_editorial_css()
     regions_cfg = load_json_config("regions.json")
 
     with st.sidebar:
         st.markdown(
             """
-            <div class="sidebar-brand">
-                <div class="sidebar-logo">RF</div>
+            <div class="sb-brand">
+                <div class="sb-mark">G</div>
                 <div>
-                    <div class="sidebar-title">Response Forensics</div>
-                    <div class="sidebar-sub">Deep-Dive Nexus Raw Answers</div>
+                    <div class="sb-title">GEO Response Reader</div>
+                    <div class="sb-sub">Deep-Dive Nexus Raw Answers</div>
                 </div>
             </div>
             """,
             unsafe_allow_html=True,
         )
         uploaded = st.file_uploader(
-            "Upload Nexus Raw Export (.xlsx / .csv)",
+            "Upload Nexus Export (.xlsx or .csv)",
             type=["xlsx", "xls", "csv"],
             accept_multiple_files=True,
         )
 
     if not uploaded:
-        render_hero_banner(
-            brand="Response Forensics Workbench",
-            market_label="6 European Markets",
-            report_date="Zero Scorecard Fluff",
-            scope_label="UK • ES • FR • DE • PL • RO",
-            row_count=0,
-        )
         st.markdown(
             """
-            <div class="welcome-grid">
-                <div class="welcome-tile">
-                    <div class="welcome-num">01 • Why We Win or Lose</div>
-                    <div class="welcome-h">Sub-Topic Shutouts</div>
-                    <div class="welcome-p">Pinpoints exact sub-topics &amp; 0/6 prompts where rivals shut you out — plus Winning vs. Losing Platform side-by-side diffs.</div>
+            <div class="hero-empty">
+                <div class="top-eyebrow">Nexus Raw Response Intelligence</div>
+                <div class="hero-empty-h">Understand What LLMs Are Actually Saying</div>
+                <div class="hero-empty-p">
+                    Skip generic scorecards. Upload any UK, Spain, France, Germany, Poland, or Romania Nexus export
+                    to uncover exact blind spots, verifiable claims, AI pushback quotes, and the websites driving AI recommendations.
                 </div>
-                <div class="welcome-tile">
-                    <div class="welcome-num">02 • Claims &amp; Pushback</div>
-                    <div class="welcome-h">Proof Points &amp; Skepticism</div>
-                    <div class="welcome-p">Audits exact lab tests, certifications, 0% claims, lotion/price friction, and where Claude/ChatGPT say 'no independent proof'.</div>
+            </div>
+            <div class="feat-grid">
+                <div class="feat-card">
+                    <div class="feat-num">01 • Where We Lose</div>
+                    <div class="feat-t">Sub-Topic Blind Spots</div>
+                    <div class="feat-d">See exact sub-topics where rivals shut you out and compare Winning vs. Losing AI platforms side-by-side.</div>
                 </div>
-                <div class="welcome-tile">
-                    <div class="welcome-num">03 • Same-Answer Contrast</div>
-                    <div class="welcome-h">Us vs. Rival Quotes</div>
-                    <div class="welcome-p">Extracts the exact bullets AI wrote for your brand vs. a competitor inside the SAME answer — ready for QBR slides.</div>
+                <div class="feat-card">
+                    <div class="feat-num">02 • What AI Says</div>
+                    <div class="feat-t">Claims &amp; AI Pushback</div>
+                    <div class="feat-d">Audit concrete proof points AI repeats (tests, certs, 0% claims, price) plus Branded questions where AI says "no proof".</div>
                 </div>
-                <div class="welcome-tile">
-                    <div class="welcome-num">04 • Diffs &amp; Sources</div>
-                    <div class="welcome-h">URL Diffs &amp; Blockers</div>
-                    <div class="welcome-p">Tracks Before vs. After answer rewrites, Dropped vs. New cited URLs, and Kingmaker vs. Blocker 3rd-party sites.</div>
+                <div class="feat-card">
+                    <div class="feat-num">03 • Us vs. Rivals</div>
+                    <div class="feat-t">Same-Answer Quotes</div>
+                    <div class="feat-d">Compare exact lines AI writes about your brand vs. a rival inside the same answer — ready for client slides.</div>
+                </div>
+                <div class="feat-card">
+                    <div class="feat-num">04 • Changes &amp; Sources</div>
+                    <div class="feat-t">Diffs &amp; Blocker Sites</div>
+                    <div class="feat-d">See which external sites help rivals beat you, exact URLs to pitch, and Before vs. After answer rewrites.</div>
                 </div>
             </div>
             """,
@@ -136,9 +151,8 @@ def main() -> None:
         )
         return
 
-    with st.spinner("Reading Nexus raw file(s)..."):
-        raw_df = _read_files(tuple((f.name, f.getvalue()) for f in uploaded))
-
+    with st.spinner("Reading Nexus file(s)..."):
+        raw_df = _read(tuple((f.name, f.getvalue()) for f in uploaded))
     if raw_df.empty:
         st.error("Uploaded file contains no rows.")
         return
@@ -147,7 +161,6 @@ def main() -> None:
     detected_region = detect_region_code(raw_df, guessed_map.get("Country"))
 
     with st.sidebar:
-        st.markdown("##### Deep-Dive Controls")
         rkeys = list(regions_cfg.keys())
         region_code = st.selectbox(
             "Market",
@@ -158,15 +171,15 @@ def main() -> None:
         reg = regions_cfg[region_code]
         language = reg["language"]
 
-        with st.expander("Schema & Hygiene Settings"):
+        with st.expander("Advanced Settings"):
             primary_brand_in = st.text_input("Primary Brand", value=reg["primary_brand"])
-            bcom_in = st.text_input("Our Website(s)", value=", ".join(reg["bcom_domains"]))
+            bcom_in = st.text_input("Brand Website(s)", value=", ".join(reg["bcom_domains"]))
             bcom_domains = [d.strip() for d in bcom_in.split(",") if d.strip()]
             sister_domains = list(reg.get("sister_domains", []))
-            merge_sister = st.toggle(f"Merge Sister Brand ({', '.join(reg.get('sister_brands', []))})", value=False)
-            exclude_errors = st.toggle("Exclude 'No Response' & Errors", value=True)
-            deduplicate = st.toggle("Remove Duplicate Rows", value=True)
-            merge_typos = st.toggle("Merge Minor Topic Typos", value=True)
+            merge_sister = st.toggle(f"Combine Sister Brand ({', '.join(reg.get('sister_brands', []))})", value=False)
+            exclude_errors = st.toggle("Ignore 'No Response' & Errors", value=True)
+            deduplicate = st.toggle("Remove Duplicates", value=True)
+            merge_typos = st.toggle("Fix Minor Topic Typos", value=True)
 
             all_cols = ["(None)"] + [c for c in raw_df.columns if c != "_source_file"]
             col_map: Dict[str, Any] = {}
@@ -181,24 +194,21 @@ def main() -> None:
                 col_map[canon] = None if ch == "(None)" else ch
 
     if not col_map.get("Prompt") or not col_map.get("LLM Response"):
-        st.error("Map both Prompt and LLM Response under Schema & Hygiene Settings on the left.")
+        st.error("Open Advanced Settings on the left to map Prompt and LLM Response.")
         return
 
-    with st.spinner("Cleaning raw responses & auditing coverage..."):
-        prepared_df, audit = _prepare_and_audit(raw_df, json.dumps(col_map, sort_keys=True), language)
-
-    clean_df = apply_hygiene_and_topic_fixes(
-        prepared_df,
-        exclude_errors=exclude_errors,
-        deduplicate=deduplicate,
-        merge_topic_typos=merge_typos,
-        topic_typos_df=audit["topic_typos"],
-    )
-    if clean_df.empty:
-        st.error("No valid answers remain after hygiene filtering.")
-        return
-
-    with st.spinner("Auto-discovering brands from responses..."):
+    with st.spinner("Cleaning answers & verifying brands..."):
+        prepared_df, audit = _prep(raw_df, json.dumps(col_map, sort_keys=True), language)
+        clean_df = apply_hygiene_and_topic_fixes(
+            prepared_df,
+            exclude_errors=exclude_errors,
+            deduplicate=deduplicate,
+            merge_topic_typos=merge_typos,
+            topic_typos_df=audit["topic_typos"],
+        )
+        if clean_df.empty:
+            st.error("No valid answers remain after cleaning.")
+            return
         prim_aliases = tuple(dict.fromkeys([primary_brand_in] + reg.get("primary_aliases", [])))
         discovered_df = _discover(
             clean_df,
@@ -207,33 +217,50 @@ def main() -> None:
             sisters=tuple(reg.get("sister_brands", [])),
             language=language,
             groups_json=json.dumps(reg.get("known_brand_groups", [])),
+            known_json=json.dumps(reg.get("known_category_brands", [])),
         )
 
     all_dates = sorted(clean_df["Date_str"].unique().tolist())
     with st.sidebar:
-        selected_run = st.selectbox("Focus Run Date", all_dates, index=len(all_dates) - 1)
-        fair_l4l = st.toggle("Fair Apples-to-Apples Diffs", value=True, help="Only compare prompts asked in both runs.")
+        selected_run = st.selectbox("Run Date", all_dates, index=len(all_dates) - 1)
         topic_opts = ["All Topics"] + sorted(clean_df["Topic"].unique().tolist())
-        sel_topic = st.selectbox("Filter Topic", topic_opts, index=0)
+        sel_topic = st.selectbox("Topic", topic_opts, index=0)
         plat_opts = ["All AI Platforms"] + sorted(clean_df["AI Platform"].unique().tolist())
-        sel_plat = st.selectbox("Filter AI Platform", plat_opts, index=0)
+        sel_plat = st.selectbox("AI Platform", plat_opts, index=0)
+        fair_l4l = st.toggle("Fair Apples-to-Apples Diffs", value=True)
+
+    # Clean Editorial Top Header
+    st.markdown(
+        f"""
+        <div class="top-header">
+            <div>
+                <div class="top-eyebrow">AI Response Analysis • {html.escape(reg['flag'])} {html.escape(reg['name'])}</div>
+                <div class="top-h1">{html.escape(primary_brand_in)} — Raw Response Deep-Dive</div>
+            </div>
+            <div class="top-meta">
+                <span class="meta-pill">Run: {html.escape(selected_run)}</span>
+                <span class="meta-pill">{html.escape(sel_topic)}</span>
+                <span class="meta-pill">{html.escape(sel_plat)}</span>
+            </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
     tabs = st.tabs([
-        "1. Why We Win or Lose",
-        "2. Claims, Proof Points & Pushback",
-        "3. Us vs. Competitor Quotes",
-        "4. Before vs. After Diffs",
-        "5. Source Forensics & Export",
+        "Where We Lose",
+        "What AI Says",
+        "Us vs. Rivals",
+        "Changes & Sources",
     ])
 
-    with tabs[4]:
-        verified_brands_df = render_brand_drawer(discovered_df, region_code)
+    with tabs[3]:
+        verified_brands_df = render_brand_settings_drawer(discovered_df, region_code)
 
     brand_config = parse_brand_table_to_config(verified_brands_df, merge_sister_into_own=merge_sister)
-    bcfg_json = json.dumps(brand_config, sort_keys=True)
 
-    with st.spinner("Running forensic text & citation extraction..."):
-        enriched_full = _enrich(clean_df, bcfg_json, language)
+    with st.spinner("Analyzing responses..."):
+        enriched_full = _enrich(clean_df, json.dumps(brand_config, sort_keys=True), language, tuple(bcom_domains), tuple(sister_domains))
 
     mask = pd.Series(True, index=enriched_full.index)
     if sel_topic != "All Topics":
@@ -245,37 +272,30 @@ def main() -> None:
     snapshot_df = filtered_all_dates[filtered_all_dates["Date_str"] == selected_run].copy()
 
     with tabs[0]:
-        render_hero_banner(
-            brand=f"{brand_config['own_brand']} — Response Forensics",
-            market_label=f"{reg['flag']} {reg['name']}",
-            report_date=selected_run,
-            scope_label=sel_topic if sel_topic != "All Topics" else "All Topics",
-            row_count=len(snapshot_df),
-        )
-        battle_df, queue_df = render_battleground_tab(snapshot_df, brand_config, language)
+        battle_df, queue_df, stab_res = render_blindspots_view(snapshot_df, filtered_all_dates, brand_config, language)
 
     with tabs[1]:
-        proof_mat, pushback_df = render_claims_tab(snapshot_df, brand_config, reg.get("sub_lines", []), language)
+        proof_mat, pushback_df, ghost_res = render_narrative_view(snapshot_df, brand_config, reg.get("sub_lines", []), language)
 
     with tabs[2]:
-        render_contrast_tab(snapshot_df, brand_config, language)
+        render_rivals_view(snapshot_df, brand_config, proof_mat, language)
 
     with tabs[3]:
-        diff_res = render_diff_tab(filtered_all_dates, brand_config, language, fair_l4l=fair_l4l)
-
-    with tabs[4]:
-        render_sources_and_export_tab(
+        render_changes_sources_view(
             snapshot_df=snapshot_df,
+            filtered_all_dates=filtered_all_dates,
             brand_config=brand_config,
             bcom_domains=bcom_domains,
             sister_domains=sister_domains,
             language=language,
             region_code=region_code,
+            fair_l4l=fair_l4l,
             battle_df=battle_df,
             queue_df=queue_df,
+            stab_res=stab_res,
             proof_mat=proof_mat,
+            ghost_res=ghost_res,
             pushback_df=pushback_df,
-            diff_res=diff_res,
             audit=audit,
         )
 

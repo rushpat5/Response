@@ -1,83 +1,88 @@
-"""Modern Executive SaaS design system — Bulletproof Light Mode (immune to OS/browser dark mode)."""
+"""Editorial SaaS Design System — 100% immune to Chrome/Streamlit Dark Mode, zero black canvas tables."""
 from __future__ import annotations
 
 import html
-import re
-from typing import List
+from typing import Any, Dict, List, Optional
 
+import plotly.graph_objects as go
 import streamlit as st
 
+FONT_FAMILY = "Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif"
 PLOTLY_CONFIG = {"displayModeBar": False, "responsive": True}
 
 
-def inject_studio_css() -> None:
+def inject_editorial_css() -> None:
     st.markdown(
         """
         <style>
-        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
 
         :root {
             color-scheme: light !important;
         }
 
-        html, body, [class*="css"], .stApp {
-            font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif !important;
-            color: #0F172A !important;
+        html, body, .stApp, [class*="css"] {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif !important;
+            -webkit-font-smoothing: antialiased;
         }
 
         /* =====================================================================
-           FORCE CRISP LIGHT CANVAS & HEADER (fixes dark-mode clash automatically)
+           CANVAS & HEADER — CRISP WARM ALABASTER (#F6F7F9)
            ===================================================================== */
         .stApp,
         [data-testid="stAppViewContainer"],
         [data-testid="stMain"],
         [data-testid="stMainBlockContainer"] {
-            background-color: #F8FAFC !important;
-            color: #0F172A !important;
+            background-color: #F6F7F9 !important;
+            color: #111827 !important;
         }
 
         header[data-testid="stHeader"] {
-            background-color: #F8FAFC !important;
-            color: #475569 !important;
-            border-bottom: 1px solid #E2E8F0 !important;
+            background-color: #F6F7F9 !important;
+            border-bottom: 1px solid #E5E7EB !important;
         }
         header[data-testid="stHeader"] button,
         header[data-testid="stHeader"] svg,
         header[data-testid="stHeader"] span {
-            color: #475569 !important;
-            fill: #475569 !important;
+            color: #4B5563 !important;
+            fill: #4B5563 !important;
         }
 
-        #MainMenu {visibility: hidden;}
-        footer {visibility: hidden;}
-        [data-testid="stDecoration"] {display: none;}
+        #MainMenu, footer, [data-testid="stDecoration"] { display: none !important; }
 
         .block-container {
-            padding-top: 2.2rem !important;
-            padding-bottom: 3rem !important;
-            max-width: 1260px !important;
+            padding-top: 2.1rem !important;
+            padding-bottom: 3.5rem !important;
+            max-width: 1180px !important;
         }
 
-        /* Force readable dark slate typography everywhere outside hero banner */
+        /* Global readable light-mode text */
         .stApp p, .stApp li, .stApp label, .stApp h1, .stApp h2, .stApp h3, .stApp h4, .stApp h5,
         [data-testid="stWidgetLabel"] p,
-        [data-testid="stMarkdownContainer"] p,
-        [data-testid="stCaptionContainer"] p {
-            color: #1E293B !important;
+        [data-testid="stMarkdownContainer"] p {
+            color: #1F2937 !important;
         }
         [data-testid="stCaptionContainer"] p {
-            color: #64748B !important;
+            color: #6B7280 !important;
+        }
+        /* Fix dark inline code pills from Streamlit dark mode! */
+        .stApp code, [data-testid="stMarkdownContainer"] code, [data-testid="stCaptionContainer"] code {
+            background-color: #EEF2FF !important;
+            color: #1E40AF !important;
+            border: 1px solid #DBEAFE !important;
+            padding: 2px 7px !important;
+            border-radius: 6px !important;
+            font-size: 0.8em !important;
+            font-weight: 500 !important;
         }
 
         /* =====================================================================
-           CLEAN SIDEBAR & LIGHT FILE UPLOADER (no dark box / no white-on-white!)
+           SIDEBAR — PURE WHITE WITH CRISP HAIRLINE BORDER
            ===================================================================== */
-        section[data-testid="stSidebar"] {
-            background-color: #FFFFFF !important;
-            border-right: 1px solid #E2E8F0 !important;
-        }
+        section[data-testid="stSidebar"],
         section[data-testid="stSidebar"] > div {
             background-color: #FFFFFF !important;
+            border-right: 1px solid #E5E7EB !important;
         }
         section[data-testid="stSidebar"] .block-container {
             padding-top: 1.4rem !important;
@@ -86,20 +91,15 @@ def inject_studio_css() -> None:
         section[data-testid="stSidebar"] p,
         section[data-testid="stSidebar"] span,
         section[data-testid="stSidebar"] small {
-            color: #334155 !important;
-        }
-        section[data-testid="stSidebar"] [data-testid="stSidebarCollapseButton"] svg {
-            color: #475569 !important;
-            fill: #475569 !important;
+            color: #374151 !important;
         }
 
-        /* File Uploader Dropzone — crisp light blue/slate dashed box */
+        /* File Uploader — Soft Editorial Dropzone */
         [data-testid="stFileUploaderDropzone"] {
-            background-color: #F8FAFC !important;
+            background-color: #F9FAFB !important;
             border: 1.5px dashed #CBD5E1 !important;
             border-radius: 12px !important;
-            color: #334155 !important;
-            padding: 14px !important;
+            padding: 16px !important;
         }
         [data-testid="stFileUploaderDropzone"]:hover {
             border-color: #2563EB !important;
@@ -108,560 +108,359 @@ def inject_studio_css() -> None:
         [data-testid="stFileUploaderDropzone"] div,
         [data-testid="stFileUploaderDropzone"] span,
         [data-testid="stFileUploaderDropzone"] small {
-            color: #475569 !important;
-        }
-        [data-testid="stFileUploaderDropzone"] svg {
-            color: #2563EB !important;
-            fill: #2563EB !important;
+            color: #4B5563 !important;
         }
         [data-testid="stFileUploaderDropzone"] button {
             background-color: #FFFFFF !important;
-            color: #0F172A !important;
-            border: 1px solid #CBD5E1 !important;
+            color: #111827 !important;
+            border: 1px solid #D1D5DB !important;
             border-radius: 8px !important;
             font-weight: 600 !important;
-            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05) !important;
-        }
-        [data-testid="stFileUploaderDropzone"] button:hover {
-            border-color: #2563EB !important;
-            color: #2563EB !important;
         }
 
-        /* Native Inputs, Selectboxes, Expanders, Buttons — Light Mode Override */
-        div[data-baseweb="select"] > div,
+        /* =====================================================================
+           FIX BASEWEB SELECTBOXES, INPUTS & DROPDOWNS (NO DARK BOX, NO CLIPPING!)
+           ===================================================================== */
+        div[data-baseweb="select"] > div {
+            background-color: #FFFFFF !important;
+            border: 1px solid #D1D5DB !important;
+            border-radius: 10px !important;
+            min-height: 42px !important;
+            padding-top: 2px !important;
+            padding-bottom: 2px !important;
+            box-shadow: 0 1px 2px rgba(17, 24, 39, 0.04) !important;
+        }
+        div[data-baseweb="select"] > div:hover {
+            border-color: #9CA3AF !important;
+        }
+        div[data-baseweb="select"] * {
+            color: #111827 !important;
+            background-color: transparent !important;
+        }
+        div[data-baseweb="select"] svg {
+            fill: #6B7280 !important;
+        }
         div[data-baseweb="input"] > div,
         div[data-baseweb="base-input"] {
             background-color: #FFFFFF !important;
-            border: 1px solid #CBD5E1 !important;
-            border-radius: 9px !important;
-            color: #0F172A !important;
+            border: 1px solid #D1D5DB !important;
+            border-radius: 10px !important;
+            min-height: 40px !important;
         }
-        div[data-baseweb="select"] span,
-        div[data-baseweb="select"] div,
         div[data-baseweb="input"] input {
-            color: #0F172A !important;
-        }
-        div[data-baseweb="select"] svg {
-            fill: #475569 !important;
-        }
-        /* Dropdown popover menu */
-        ul[data-baseweb="menu"],
-        div[data-baseweb="popover"] > div {
+            color: #111827 !important;
             background-color: #FFFFFF !important;
-            color: #0F172A !important;
-            border: 1px solid #E2E8F0 !important;
+            -webkit-text-fill-color: #111827 !important;
+        }
+        /* Dropdown popover list */
+        div[data-baseweb="popover"],
+        div[data-baseweb="popover"] > div,
+        ul[data-baseweb="menu"] {
+            background-color: #FFFFFF !important;
+            color: #111827 !important;
+            border-radius: 10px !important;
+            box-shadow: 0 10px 25px rgba(17, 24, 39, 0.12) !important;
         }
         ul[data-baseweb="menu"] li {
-            color: #0F172A !important;
+            background-color: #FFFFFF !important;
+            color: #111827 !important;
         }
-        ul[data-baseweb="menu"] li:hover {
-            background-color: #F1F5F9 !important;
+        ul[data-baseweb="menu"] li:hover,
+        ul[data-baseweb="menu"] li[aria-selected="true"] {
+            background-color: #EFF6FF !important;
+            color: #1D4ED8 !important;
         }
 
-        /* Expander & Bordered Containers */
+        /* Radio, Checkbox, Toggle, Expander, Bordered Cards */
         [data-testid="stExpander"] {
             background-color: #FFFFFF !important;
-            border: 1px solid #E2E8F0 !important;
+            border: 1px solid #E5E7EB !important;
             border-radius: 12px !important;
         }
         [data-testid="stExpander"] summary,
         [data-testid="stExpander"] summary p {
-            color: #0F172A !important;
+            color: #111827 !important;
             font-weight: 600 !important;
-        }
-        [data-testid="stExpander"] svg {
-            fill: #475569 !important;
-            color: #475569 !important;
         }
         [data-testid="stVerticalBlockBorderWrapper"] {
             background-color: #FFFFFF !important;
-            border: 1px solid #E2E8F0 !important;
-            border-radius: 14px !important;
-            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04) !important;
+            border: 1px solid #E5E7EB !important;
+            border-radius: 16px !important;
+            box-shadow: 0 1px 3px rgba(17, 24, 39, 0.04) !important;
         }
-
-        /* Buttons & Segmented Control */
-        .stButton > button,
-        .stDownloadButton > button {
-            border-radius: 9px !important;
+        .stButton > button, .stDownloadButton > button {
+            border-radius: 10px !important;
             font-weight: 600 !important;
+            min-height: 40px !important;
         }
-        .stButton > button[kind="secondary"],
-        .stDownloadButton > button {
+        .stButton > button[kind="secondary"], .stDownloadButton > button {
             background-color: #FFFFFF !important;
-            color: #0F172A !important;
-            border: 1px solid #CBD5E1 !important;
+            color: #111827 !important;
+            border: 1px solid #D1D5DB !important;
         }
         .stButton > button[kind="primary"] {
-            background-color: #2563EB !important;
+            background: linear-gradient(135deg, #2563EB, #1D4ED8) !important;
             color: #FFFFFF !important;
             border: none !important;
+            box-shadow: 0 2px 6px rgba(37, 99, 235, 0.25) !important;
         }
         .stButton > button[kind="primary"] p {
             color: #FFFFFF !important;
         }
-        [data-testid="stSegmentedControl"] {
-            background-color: #EEF2F6 !important;
-            border-radius: 10px !important;
-            padding: 3px !important;
-        }
-        [data-testid="stSegmentedControl"] button {
-            color: #475569 !important;
-            background-color: transparent !important;
-            border-radius: 8px !important;
-            font-weight: 600 !important;
-        }
-        [data-testid="stSegmentedControl"] button[aria-pressed="true"],
-        [data-testid="stSegmentedControl"] button[kind="segmented_controlActive"] {
-            background-color: #FFFFFF !important;
-            color: #0F172A !important;
-            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08) !important;
-        }
 
-        /* Sidebar Brand Header */
-        .sidebar-brand {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            padding-bottom: 14px;
-            margin-bottom: 14px;
-            border-bottom: 1px solid #F1F5F9;
-        }
-        .sidebar-logo {
-            width: 34px;
-            height: 34px;
-            border-radius: 9px;
-            background: linear-gradient(135deg, #2563EB, #1D4ED8);
-            color: #FFFFFF !important;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-weight: 800;
-            font-size: 0.95rem;
-            box-shadow: 0 2px 6px rgba(37, 99, 235, 0.25);
-        }
-        .sidebar-title {
-            font-size: 0.98rem;
-            font-weight: 800;
-            color: #0F172A !important;
-            line-height: 1.15;
-        }
-        .sidebar-sub {
-            font-size: 0.74rem;
-            color: #64748B !important;
-            font-weight: 500;
-        }
-
-        /* Modern Segmented Pill Tabs */
+        /* =====================================================================
+           FLOATING EDITORIAL PILL NAVIGATION TABS
+           ===================================================================== */
         .stTabs [data-baseweb="tab-list"] {
             gap: 6px;
-            background-color: #EEF2F6 !important;
+            background-color: #ECEFF3 !important;
             padding: 5px;
-            border-radius: 12px;
-            border: 1px solid #E2E8F0;
-            margin-bottom: 1.25rem;
+            border-radius: 14px;
+            border: 1px solid #E5E7EB;
+            margin-bottom: 1.4rem;
         }
         .stTabs [data-baseweb="tab"] {
-            height: 40px;
-            border-radius: 9px !important;
-            padding: 0 18px !important;
+            height: 42px;
+            border-radius: 10px !important;
+            padding: 0 20px !important;
             font-weight: 600 !important;
-            font-size: 0.87rem !important;
-            color: #475569 !important;
+            font-size: 0.88rem !important;
+            color: #4B5563 !important;
             background-color: transparent !important;
             border: none !important;
-            transition: all 0.15s ease;
         }
-        .stTabs [data-baseweb="tab"] p {
-            color: #475569 !important;
-        }
-        .stTabs [data-baseweb="tab"]:hover {
-            color: #0F172A !important;
-            background-color: rgba(255, 255, 255, 0.65) !important;
-        }
+        .stTabs [data-baseweb="tab"] p { color: #4B5563 !important; }
+        .stTabs [data-baseweb="tab"]:hover { background-color: rgba(255,255,255,0.7) !important; }
         .stTabs [aria-selected="true"] {
             background-color: #FFFFFF !important;
-            color: #0F172A !important;
-            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08), 0 1px 2px rgba(15, 23, 42, 0.04) !important;
+            box-shadow: 0 1px 3px rgba(17, 24, 39, 0.08), 0 1px 2px rgba(17, 24, 39, 0.04) !important;
         }
-        .stTabs [aria-selected="true"] p {
-            color: #0F172A !important;
-        }
-        .stTabs [data-baseweb="tab-highlight"] {
-            display: none !important;
-        }
+        .stTabs [aria-selected="true"] p { color: #111827 !important; font-weight: 700 !important; }
+        .stTabs [data-baseweb="tab-highlight"] { display: none !important; }
 
-        /* Hero Banner (keeps crisp white text over midnight navy gradient) */
-        .hero-banner {
-            background: linear-gradient(135deg, #0F172A 0%, #1E293B 55%, #1E3A5F 100%);
-            border-radius: 16px;
-            padding: 24px 28px;
-            color: #FFFFFF !important;
+        /* =====================================================================
+           BESPOKE EDITORIAL COMPONENTS
+           ===================================================================== */
+        .sb-brand {
+            display: flex; align-items: center; gap: 11px;
+            padding-bottom: 16px; margin-bottom: 16px;
+            border-bottom: 1px solid #F3F4F6;
+        }
+        .sb-mark {
+            width: 36px; height: 36px; border-radius: 10px;
+            background: linear-gradient(135deg, #111827, #2563EB);
+            color: #FFFFFF !important; font-weight: 800; font-size: 0.9rem;
+            display: flex; align-items: center; justify-content: center;
+            box-shadow: 0 3px 8px rgba(37, 99, 235, 0.22);
+        }
+        .sb-title { font-size: 0.98rem; font-weight: 800; color: #111827 !important; letter-spacing: -0.02em; }
+        .sb-sub { font-size: 0.74rem; color: #6B7280 !important; }
+
+        .top-header {
+            display: flex; justify-content: space-between; align-items: flex-end;
+            flex-wrap: wrap; gap: 12px;
             margin-bottom: 18px;
-            box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            flex-wrap: wrap;
-            gap: 16px;
+            padding-bottom: 14px;
+            border-bottom: 1px solid #E5E7EB;
         }
-        .hero-eyebrow {
-            font-size: 0.72rem;
-            font-weight: 700;
-            letter-spacing: 0.08em;
-            text-transform: uppercase;
-            color: #93C5FD !important;
-            margin-bottom: 4px;
+        .top-eyebrow {
+            font-size: 0.72rem; font-weight: 700; text-transform: uppercase;
+            letter-spacing: 0.08em; color: #2563EB !important; margin-bottom: 4px;
         }
-        .hero-title {
-            font-size: 1.65rem;
-            font-weight: 800;
-            color: #FFFFFF !important;
-            letter-spacing: -0.02em;
-            margin: 0;
-            line-height: 1.2;
+        .top-h1 {
+            font-size: 1.75rem; font-weight: 800; color: #111827 !important;
+            letter-spacing: -0.03em; line-height: 1.15; margin: 0;
         }
-        .hero-subtitle {
-            font-size: 0.88rem;
-            color: #CBD5E1 !important;
-            margin-top: 5px;
-        }
-        .hero-pills {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 8px;
-        }
-        .hero-pill {
-            background: rgba(255, 255, 255, 0.12);
-            border: 1px solid rgba(255, 255, 255, 0.2);
-            color: #F8FAFC !important;
-            font-size: 0.78rem;
-            font-weight: 600;
-            padding: 6px 12px;
-            border-radius: 999px;
+        .top-meta { display: flex; gap: 8px; flex-wrap: wrap; }
+        .meta-pill {
+            background: #FFFFFF; border: 1px solid #E5E7EB; color: #374151 !important;
+            font-size: 0.78rem; font-weight: 600; padding: 6px 12px; border-radius: 999px;
+            box-shadow: 0 1px 2px rgba(17, 24, 39, 0.03);
         }
 
-        /* Executive Story Brief Card */
-        .brief-card {
-            background: #FFFFFF;
-            border: 1px solid #E2E8F0;
-            border-left: 4px solid #2563EB;
-            border-radius: 12px;
-            padding: 18px 22px;
-            margin-bottom: 18px;
-            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
-        }
-        .brief-header {
-            font-size: 0.78rem;
-            font-weight: 700;
-            text-transform: uppercase;
-            letter-spacing: 0.06em;
-            color: #2563EB !important;
-            margin-bottom: 10px;
-        }
-        .brief-list {
-            margin: 0;
-            padding-left: 18px;
-            color: #334155 !important;
-            font-size: 0.93rem;
-            line-height: 1.62;
-        }
-        .brief-list li {
-            margin-bottom: 6px;
-            color: #334155 !important;
-        }
-        .brief-list li:last-child {
-            margin-bottom: 0;
-        }
-
-        /* KPI Stat Cards */
-        .kpi-card {
-            background: #FFFFFF;
-            border: 1px solid #E2E8F0;
-            border-radius: 14px;
-            padding: 18px 20px;
-            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
-            transition: transform 0.15s ease, box-shadow 0.15s ease;
+        /* Editorial Metric Strip */
+        .stat-card {
+            background: #FFFFFF; border: 1px solid #E5E7EB; border-radius: 14px;
+            padding: 18px 20px; box-shadow: 0 1px 2px rgba(17, 24, 39, 0.03);
             height: 100%;
         }
-        .kpi-card:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 6px 16px rgba(15, 23, 42, 0.07);
+        .stat-label { font-size: 0.78rem; font-weight: 600; color: #6B7280 !important; margin-bottom: 6px; }
+        .stat-row { display: flex; align-items: baseline; gap: 10px; }
+        .stat-num { font-size: 1.95rem; font-weight: 800; color: #111827 !important; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+        .stat-sub { font-size: 0.78rem; color: #6B7280 !important; margin-top: 6px; line-height: 1.4; }
+
+        /* Soft Status Pills */
+        .pill-rose { background: #FFF1F2; color: #BE123C !important; border: 1px solid #FECDD3; font-size: 0.72rem; font-weight: 700; padding: 2px 9px; border-radius: 999px; display: inline-block; }
+        .pill-amber { background: #FFFBEB; color: #B45309 !important; border: 1px solid #FDE68A; font-size: 0.72rem; font-weight: 700; padding: 2px 9px; border-radius: 999px; display: inline-block; }
+        .pill-green { background: #ECFDF5; color: #047857 !important; border: 1px solid #A7F3D0; font-size: 0.72rem; font-weight: 700; padding: 2px 9px; border-radius: 999px; display: inline-block; }
+        .pill-blue { background: #EFF6FF; color: #1D4ED8 !important; border: 1px solid #BFDBFE; font-size: 0.72rem; font-weight: 700; padding: 2px 9px; border-radius: 999px; display: inline-block; }
+        .pill-slate { background: #F3F4F6; color: #374151 !important; border: 1px solid #E5E7EB; font-size: 0.72rem; font-weight: 600; padding: 2px 9px; border-radius: 999px; display: inline-block; margin: 2px 4px 2px 0; }
+
+        /* Editorial HTML Table (REPLACES UGLY BLACK st.dataframe!) */
+        .ed-table-wrap {
+            width: 100%; overflow-x: auto; border-radius: 12px;
+            border: 1px solid #E5E7EB; background: #FFFFFF;
         }
-        .kpi-top {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 10px;
-            gap: 8px;
+        table.ed-table {
+            width: 100%; border-collapse: collapse; font-size: 0.85rem;
+            background: #FFFFFF; color: #1F2937 !important;
         }
-        .kpi-label {
-            font-size: 0.81rem;
-            font-weight: 600;
-            color: #475569 !important;
-        }
-        .kpi-value {
-            font-size: 2.05rem;
-            font-weight: 800;
-            color: #0F172A !important;
-            letter-spacing: -0.03em;
-            font-variant-numeric: tabular-nums;
-            line-height: 1.1;
-        }
-        .kpi-meta {
-            font-size: 0.77rem;
-            color: #64748B !important;
-            margin-top: 8px;
-            padding-top: 8px;
-            border-top: 1px solid #F1F5F9;
-        }
-        .pill-green {
-            background: #ECFDF5;
-            color: #047857 !important;
-            border: 1px solid #A7F3D0;
-            font-size: 0.71rem;
-            font-weight: 700;
-            padding: 2px 9px;
-            border-radius: 999px;
+        table.ed-table thead th {
+            text-align: left; font-size: 0.72rem; font-weight: 700;
+            text-transform: uppercase; letter-spacing: 0.05em;
+            color: #6B7280 !important; background: #F9FAFB;
+            padding: 12px 14px; border-bottom: 1px solid #E5E7EB;
             white-space: nowrap;
         }
-        .pill-amber {
-            background: #FFFBEB;
-            color: #B45309 !important;
-            border: 1px solid #FDE68A;
-            font-size: 0.71rem;
-            font-weight: 700;
-            padding: 2px 9px;
-            border-radius: 999px;
-            white-space: nowrap;
+        table.ed-table tbody td {
+            padding: 12px 14px; border-bottom: 1px solid #F3F4F6;
+            color: #1F2937 !important; vertical-align: middle;
         }
-        .pill-red {
-            background: #FEF2F2;
-            color: #B91C1C !important;
-            border: 1px solid #FECACA;
-            font-size: 0.71rem;
-            font-weight: 700;
-            padding: 2px 9px;
-            border-radius: 999px;
-            white-space: nowrap;
+        table.ed-table tbody tr:last-child td { border-bottom: none; }
+        table.ed-table tbody tr:hover td { background-color: #F9FAFB; }
+        table.ed-table a { color: #2563EB !important; text-decoration: none; font-weight: 600; }
+        table.ed-table a:hover { text-decoration: underline; }
+
+        /* Inline Progress Bar inside HTML Table */
+        .bar-cell { display: flex; align-items: center; gap: 10px; min-width: 130px; }
+        .bar-track { flex: 1; height: 7px; background: #F3F4F6; border-radius: 999px; overflow: hidden; }
+        .bar-fill-rose { height: 100%; background: #E11D48; border-radius: 999px; }
+        .bar-fill-green { height: 100%; background: #059669; border-radius: 999px; }
+        .bar-fill-blue { height: 100%; background: #2563EB; border-radius: 999px; }
+        .bar-val { font-weight: 700; font-size: 0.82rem; color: #111827 !important; min-width: 40px; text-align: right; font-variant-numeric: tabular-nums; }
+
+        /* Magazine Answer Reader (Real Markdown formatting, zero clutter!) */
+        .answer-reader {
+            font-size: 0.9rem; line-height: 1.68; max-height: 460px; overflow-y: auto;
+            padding: 18px 22px; border: 1px solid #E5E7EB; border-radius: 12px;
+            background: #FFFFFF; color: #1F2937 !important;
         }
-        .pill-blue {
-            background: #EFF6FF;
-            color: #1D4ED8 !important;
-            border: 1px solid #BFDBFE;
-            font-size: 0.71rem;
-            font-weight: 700;
-            padding: 2px 9px;
-            border-radius: 999px;
-            white-space: nowrap;
+        .answer-reader .ar-h {
+            font-size: 0.95rem; font-weight: 700; color: #111827 !important;
+            margin: 14px 0 6px 0;
+        }
+        .answer-reader .ar-p {
+            margin: 0 0 10px 0; color: #1F2937 !important;
+        }
+        .answer-reader .ar-ul {
+            margin: 4px 0 12px 0; padding-left: 20px; color: #1F2937 !important;
+        }
+        .answer-reader .ar-ul li {
+            margin-bottom: 6px; color: #1F2937 !important;
         }
 
-        .sec-title {
-            font-size: 1.05rem;
-            font-weight: 700;
-            color: #0F172A !important;
-            margin: 4px 0 2px 0;
-            letter-spacing: -0.01em;
+        /* Editorial Quote & Contrast Cards */
+        .quote-card {
+            background: #FFFFFF; border: 1px solid #E5E7EB; border-left: 3px solid #2563EB;
+            border-radius: 10px; padding: 14px 16px; margin-bottom: 10px;
         }
-        .sec-sub {
-            font-size: 0.83rem;
-            color: #64748B !important;
-            margin-bottom: 12px;
-        }
+        .quote-card-rose { border-left-color: #E11D48; background: #FFFAFA; }
+        .quote-meta { font-size: 0.75rem; font-weight: 600; color: #6B7280 !important; margin-bottom: 5px; }
+        .quote-txt { font-size: 0.88rem; color: #1F2937 !important; line-height: 1.6; }
 
-        .insight-card {
-            background: #FFFFFF;
-            border: 1px solid #E2E8F0;
-            border-radius: 14px;
-            padding: 18px 20px;
-            margin-bottom: 14px;
-            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+        .vs-panel {
+            background: #FFFFFF; border: 1px solid #E5E7EB; border-radius: 14px;
+            padding: 18px 20px; height: 100%;
         }
-        .insight-title {
-            font-size: 0.98rem;
-            font-weight: 700;
-            color: #0F172A !important;
-            margin: 8px 0 6px 0;
-            line-height: 1.3;
-        }
-        .insight-body {
-            font-size: 0.86rem;
-            color: #475569 !important;
-            line-height: 1.58;
-        }
+        .vs-panel-own { border-top: 3px solid #2563EB; }
+        .vs-panel-rival { border-top: 3px solid #D97706; }
 
-        .match-card {
-            background: #FFFFFF;
-            border: 1px solid #E2E8F0;
-            border-radius: 14px;
-            padding: 20px 22px;
-            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
-            height: 100%;
-        }
-        .match-card-own { border-top: 4px solid #2563EB; }
-        .match-card-rival { border-top: 4px solid #F59E0B; }
-        .chip {
-            display: inline-block;
-            background: #F1F5F9;
-            color: #334155 !important;
-            border: 1px solid #E2E8F0;
-            font-size: 0.77rem;
-            font-weight: 600;
-            padding: 3px 10px;
-            border-radius: 999px;
-            margin: 3px 4px 3px 0;
-        }
-        .quote-box {
-            background: #F8FAFC;
-            border-left: 3px solid #CBD5E1;
-            border-radius: 0 8px 8px 0;
-            padding: 9px 12px;
-            margin-top: 8px;
-            font-size: 0.83rem;
-            color: #334155 !important;
-            line-height: 1.5;
-        }
+        .sec-h { font-size: 1.06rem; font-weight: 700; color: #111827 !important; letter-spacing: -0.01em; margin: 0 0 2px 0; }
+        .sec-p { font-size: 0.83rem; color: #6B7280 !important; margin: 0 0 14px 0; }
 
-        .delta-card {
-            background: #F8FAFC;
-            border: 1px solid #E2E8F0;
-            border-radius: 12px;
-            padding: 14px 16px;
+        /* Source Domain Chips */
+        .src-strip { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 12px 0; align-items: center; }
+        .src-chip {
+            background: #F3F4F6; color: #374151 !important; border: 1px solid #E5E7EB;
+            font-size: 0.74rem; font-weight: 600; padding: 3px 9px; border-radius: 6px;
         }
-        .delta-label { font-size: 0.77rem; font-weight: 600; color: #64748B !important; }
-        .delta-val { font-size: 1.45rem; font-weight: 800; color: #0F172A !important; margin: 3px 0; font-variant-numeric: tabular-nums; }
-        .delta-up { color: #059669 !important; font-weight: 700; font-size: 0.8rem; }
-        .delta-down { color: #DC2626 !important; font-weight: 700; font-size: 0.8rem; }
-        .delta-flat { color: #64748B !important; font-weight: 600; font-size: 0.8rem; }
+        .src-chip-new { background: #ECFDF5; color: #047857 !important; border: 1px solid #A7F3D0; }
+        .src-chip-drop { background: #FFF1F2; color: #BE123C !important; border: 1px solid #FECDD3; }
 
-        .welcome-grid {
-            display: grid;
-            grid-template-columns: repeat(4, 1fr);
-            gap: 14px;
-            margin-top: 16px;
+        /* Split Ratio Bar (Us vs Rival Named First) */
+        .split-bar {
+            display: flex; width: 100%; height: 12px; border-radius: 999px;
+            overflow: hidden; background: #F3F4F6; margin: 10px 0 6px 0;
         }
-        @media (max-width: 900px) {
-            .welcome-grid { grid-template-columns: repeat(2, 1fr); }
-        }
-        .welcome-tile {
-            background: #FFFFFF;
-            border: 1px solid #E2E8F0;
-            border-radius: 14px;
-            padding: 18px;
-            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
-        }
-        .welcome-num {
-            font-size: 0.72rem;
-            font-weight: 800;
-            color: #2563EB !important;
-            text-transform: uppercase;
-            letter-spacing: 0.06em;
-            margin-bottom: 6px;
-        }
-        .welcome-h { font-size: 0.98rem; font-weight: 700; color: #0F172A !important; margin-bottom: 6px; }
-        .welcome-p { font-size: 0.83rem; color: #64748B !important; line-height: 1.5; }
+        .split-own { background: #2563EB; height: 100%; }
+        .split-rival { background: #F59E0B; height: 100%; }
 
-        [data-testid="stDataFrame"] {
-            border-radius: 10px;
-            overflow: hidden;
-            border: 1px solid #E2E8F0;
+        /* Landing Grid */
+        .hero-empty {
+            background: #FFFFFF; border: 1px solid #E5E7EB; border-radius: 18px;
+            padding: 36px 32px; text-align: center; margin-bottom: 20px;
+            box-shadow: 0 4px 18px rgba(17, 24, 39, 0.04);
         }
+        .hero-empty-h { font-size: 1.85rem; font-weight: 800; color: #111827 !important; letter-spacing: -0.03em; margin-bottom: 8px; }
+        .hero-empty-p { font-size: 0.96rem; color: #6B7280 !important; max-width: 620px; margin: 0 auto 18px auto; line-height: 1.6; }
+        .feat-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+        @media (max-width: 900px) { .feat-grid { grid-template-columns: repeat(2, 1fr); } }
+        .feat-card {
+            background: #FFFFFF; border: 1px solid #E5E7EB; border-radius: 14px;
+            padding: 20px; text-align: left;
+        }
+        .feat-num { font-size: 0.72rem; font-weight: 800; color: #2563EB !important; letter-spacing: 0.06em; text-transform: uppercase; margin-bottom: 6px; }
+        .feat-t { font-size: 0.96rem; font-weight: 700; color: #111827 !important; margin-bottom: 6px; }
+        .feat-d { font-size: 0.82rem; color: #6B7280 !important; line-height: 1.55; }
         </style>
         """,
         unsafe_allow_html=True,
     )
 
 
-def _md_inline_to_html(text: str) -> str:
-    s = html.escape(text)
-    s = re.sub(r"\*\*(.+?)\*\*", r'<strong style="color:#0F172A;">\1</strong>', s)
-    s = re.sub(r"\*(.+?)\*", r"<em>\1</em>", s)
-    s = re.sub(r"`(.+?)`", r'<code style="background:#F1F5F9;padding:1px 5px;border-radius:4px;font-size:0.84em;color:#0F172A;">\1</code>', s)
-    return s
+def style_plotly(fig: go.Figure, height: int = 300) -> go.Figure:
+    fig.update_layout(
+        height=height,
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
+        font=dict(family=FONT_FAMILY, color="#374151", size=12),
+        showlegend=False,
+        margin=dict(l=6, r=36, t=10, b=6),
+        hoverlabel=dict(bgcolor="#111827", font_color="#FFFFFF", font_family=FONT_FAMILY),
+    )
+    fig.update_xaxes(showgrid=True, gridcolor="#F3F4F6", zeroline=False, tickfont=dict(color="#6B7280", size=11))
+    fig.update_yaxes(showgrid=False, zeroline=False, tickfont=dict(color="#111827", size=12))
+    return fig
 
 
-def render_hero_banner(
-    brand: str,
-    market_label: str,
-    report_date: str,
-    scope_label: str,
-    row_count: int,
-) -> None:
+def render_section(title: str, subtitle: str = "") -> None:
+    sub = f'<div class="sec-p">{html.escape(subtitle)}</div>' if subtitle else ""
+    st.markdown(f'<div class="sec-h">{html.escape(title)}</div>{sub}', unsafe_allow_html=True)
+
+
+def render_stat_card(label: str, value: str, pill: str, pill_type: str, note: str) -> None:
+    cls = {"rose": "pill-rose", "amber": "pill-amber", "green": "pill-green", "blue": "pill-blue"}.get(pill_type, "pill-slate")
     st.markdown(
         f"""
-        <div class="hero-banner">
-            <div>
-                <div class="hero-eyebrow">AI Search Visibility &amp; Brand Narrative Report</div>
-                <div class="hero-title">{html.escape(brand)} — {html.escape(market_label)}</div>
-                <div class="hero-subtitle">How ChatGPT, Gemini, Perplexity, Claude &amp; Google AI present your brand vs. competitors</div>
+        <div class="stat-card">
+            <div class="stat-label">{html.escape(label)}</div>
+            <div class="stat-row">
+                <span class="stat-num">{html.escape(value)}</span>
+                <span class="{cls}">{html.escape(pill)}</span>
             </div>
-            <div class="hero-pills">
-                <span class="hero-pill">Date: {html.escape(report_date)}</span>
-                <span class="hero-pill">{html.escape(scope_label)}</span>
-                <span class="hero-pill">{row_count:,} AI Answers</span>
-            </div>
+            <div class="stat-sub">{html.escape(note)}</div>
         </div>
         """,
         unsafe_allow_html=True,
     )
 
 
-def render_brief_card(title: str, bullets: List[str]) -> None:
-    items = "".join(f"<li>{_md_inline_to_html(b)}</li>" for b in bullets)
+def render_source_chips(domains_pipe: str, label: str = "Sources cited:") -> str:
+    doms = [d.strip() for d in str(domains_pipe).split("|") if d.strip()][:8]
+    if not doms:
+        return f'<div class="src-strip"><span style="font-size:0.75rem;color:#9CA3AF;">{html.escape(label)} None</span></div>'
+    chips = "".join(f'<span class="src-chip">{html.escape(d)}</span>' for d in doms)
+    return f'<div class="src-strip"><span style="font-size:0.75rem;font-weight:600;color:#6B7280;">{html.escape(label)}</span>{chips}</div>'
+
+
+def render_editorial_table(headers: List[str], rows_html: List[List[str]]) -> None:
+    """Render a crisp, light-mode editorial HTML table (zero Streamlit dark-canvas bugs!)."""
+    th = "".join(f"<th>{html.escape(h)}</th>" for h in headers)
+    trs = []
+    for row in rows_html:
+        tds = "".join(f"<td>{cell}</td>" for cell in row)
+        trs.append(f"<tr>{tds}</tr>")
     st.markdown(
-        f"""
-        <div class="brief-card">
-            <div class="brief-header">{html.escape(title)}</div>
-            <ul class="brief-list">{items}</ul>
-        </div>
-        """,
+        f'<div class="ed-table-wrap"><table class="ed-table"><thead><tr>{th}</tr></thead><tbody>{"".join(trs)}</tbody></table></div>',
         unsafe_allow_html=True,
     )
-
-
-def render_kpi_card(
-    label: str,
-    value_str: str,
-    status_label: str,
-    color_key: str,
-    footer_line: str,
-) -> None:
-    pill_cls = {"green": "pill-green", "amber": "pill-amber", "red": "pill-red"}.get(color_key, "pill-blue")
-    st.markdown(
-        f"""
-        <div class="kpi-card">
-            <div class="kpi-top">
-                <span class="kpi-label">{html.escape(label)}</span>
-                <span class="{pill_cls}">{html.escape(status_label)}</span>
-            </div>
-            <div class="kpi-value">{html.escape(value_str)}</div>
-            <div class="kpi-meta">{html.escape(footer_line)}</div>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
-
-
-def render_delta_card(label: str, current_str: str, delta_val: float, invert: bool = False) -> None:
-    if abs(delta_val) < 0.05:
-        d_html = '<span class="delta-flat">No change (0.0 pts)</span>'
-    else:
-        is_good = (delta_val < 0) if invert else (delta_val > 0)
-        cls = "delta-up" if is_good else "delta-down"
-        arrow = "▲" if delta_val > 0 else "▼"
-        d_html = f'<span class="{cls}">{arrow} {delta_val:+.1f} pts vs earlier run</span>'
-    st.markdown(
-        f"""
-        <div class="delta-card">
-            <div class="delta-label">{html.escape(label)}</div>
-            <div class="delta-val">{html.escape(current_str)}</div>
-            {d_html}
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
-
-
-def render_section_header(title: str, subtitle: str = "") -> None:
-    sub_html = f'<div class="sec-sub">{html.escape(subtitle)}</div>' if subtitle else ""
-    st.markdown(f'<div class="sec-title">{html.escape(title)}</div>{sub_html}', unsafe_allow_html=True)

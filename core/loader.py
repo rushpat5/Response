@@ -11,16 +11,21 @@ from typing import Any, Dict, List, Optional, Tuple
 import pandas as pd
 
 REF_SPLIT_RE = re.compile(r"-{4,}\s*References\s*-{4,}", re.IGNORECASE)
+# Catch trailing "**Sources:**", "**Sources Used:**", "### Sources", "**Fuentes consultadas:**", "Quellen:", etc.
+TRAILING_SOURCES_RE = re.compile(
+    r"(?im)^\s*(?:#{1,4}\s*)?\*{0,2}(?:sources?(?:\s+used|\s+cited)?|references?|fuentes?(?:\s+consultadas)?|quellen(?:angaben)?|[zź]r[oó]d[lł]a|surse(?:\s+utilizate)?)\s*:?\*{0,2}\s*:?\s*$",
+)
 # Inline citation links whose anchor text is a domain (e.g. ([dodot.es](https://...)) or [www.ocu.org](https://...))
 MD_DOMAIN_LINK_RE = re.compile(
     r"\(?\[\s*(?:https?://)?(?:www\.)?[a-z0-9\-]+(?:\.[a-z0-9\-]+)+(?:/[^\]]*)?\s*\]\(https?://[^\)]+\)\)?",
     re.IGNORECASE,
 )
-# Regular prose links (e.g. [Babify](https://www.babify.com) -> keep "Babify")
 MD_PROSE_LINK_RE = re.compile(r"\[([^\]]+)\]\(https?://[^\)]+\)")
 BARE_URL_RE = re.compile(r"https?://[^\s\)\]>\"\'`]+")
-# Bare parenthesized domain citations left over in some exports, e.g. (dodot.es) or (es.bambo.com)
 PAREN_DOMAIN_RE = re.compile(r"\(\s*(?:www\.)?[a-z0-9\-]+(?:\.[a-z0-9\-]+)+\s*\)", re.IGNORECASE)
+# Empty dangling bullets left behind after stripping links, e.g. "- ", "* ", "1. "
+EMPTY_BULLET_LINE_RE = re.compile(r"(?m)^\s*(?:[\*\-•]|\d+[\.\)])\s*$")
+MULTI_BLANK_RE = re.compile(r"\n{3,}")
 WS_RE = re.compile(r"[ \t]+")
 
 SCHEMA_HINTS: Dict[str, List[str]] = {
@@ -125,27 +130,41 @@ def detect_region_code(df: pd.DataFrame, country_col: Optional[str]) -> str:
 
 def split_body_and_references(raw_text: str) -> Tuple[str, str]:
     """
-    Split Nexus LLM response into clean narrative prose and references block.
-    Removes inline domain citations like ([dodot.es](https://...)) completely so URLs
-    never inflate brand mentions or Share of Voice, while keeping prose link text.
+    Split raw LLM response into clean readable prose and references footer.
+    Strips both '---References---' AND trailing '**Sources:**' / '**Sources Used:**' blocks,
+    inline domain links, and dangling empty bullets so answers read cleanly and never trigger
+    false brand mentions.
     """
     if not isinstance(raw_text, str) or not raw_text.strip():
         return "", ""
+
     parts = REF_SPLIT_RE.split(raw_text, maxsplit=1)
     body = parts[0]
     refs = parts[1] if len(parts) > 1 else ""
 
-    # 1. Remove inline domain citations entirely: ([dodot.es](https://...)) -> ""
+    # Strip trailing "**Sources:**" / "**Sources Used:**" / "### Sources" block if located in second half of answer
+    m_src = None
+    for m in TRAILING_SOURCES_RE.finditer(body):
+        if m.start() >= len(body) * 0.35:
+            m_src = m
+            break
+    if m_src is not None:
+        refs = (body[m_src.start():] + "\n" + refs).strip()
+        body = body[:m_src.start()]
+
+    # Remove inline domain citations entirely: ([dodot.es](https://...)) -> ""
     body_clean = MD_DOMAIN_LINK_RE.sub("", body)
-    # 2. Keep prose anchor text for descriptive links: [Mustela](https://...) -> Mustela
+    # Keep prose anchor text for descriptive links: [Mustela](https://...) -> Mustela
     body_clean = MD_PROSE_LINK_RE.sub(r"\1", body_clean)
-    # 3. Strip any bare URLs & parenthesized domain citations like (es.bambo.com)
+    # Strip any bare URLs & parenthesized domain citations
     body_clean = BARE_URL_RE.sub("", body_clean)
     body_clean = PAREN_DOMAIN_RE.sub("", body_clean)
-    # 4. Clean up empty parentheses & punctuation artifacts
+    # Clean up empty parentheses, empty dangling bullet lines, and extra whitespace
     body_clean = re.sub(r"\(\s*[,;]?\s*\)", "", body_clean)
+    body_clean = EMPTY_BULLET_LINE_RE.sub("", body_clean)
     body_clean = re.sub(r"\s+([\.,;:])", r"\1", body_clean)
-    body_clean = WS_RE.sub(" ", body_clean).strip()
+    body_clean = WS_RE.sub(" ", body_clean)
+    body_clean = MULTI_BLANK_RE.sub("\n\n", body_clean).strip()
     return body_clean, refs.strip()
 
 

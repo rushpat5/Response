@@ -28,7 +28,6 @@
       "Harmonie",
       "Pure",
       "Swaddlers",
-      "Cruisers",
       "Active Fit",
       "Premium Protection",
       "New Baby",
@@ -39,33 +38,81 @@
     ],
     "known_brand_groups": [
       [
-        "Aldi",
-        "Mamia"
+        "Aldi Mamia",
+        "Mamia",
+        "Aldi"
       ],
       [
-        "Lidl",
-        "Lupilu"
+        "Lidl Lupilu",
+        "Lupilu",
+        "Lidl"
       ],
       [
-        "Tesco",
-        "Fred & Flo"
+        "Tesco Fred & Flo",
+        "Fred & Flo",
+        "Tesco"
       ],
       [
-        "Asda",
-        "Little Angels"
+        "Asda Little Angels",
+        "Little Angels",
+        "Asda"
       ],
       [
+        "Sainsbury's Little Ones",
+        "Little Ones",
         "Sainsbury's",
-        "Little Ones"
+        "Sainsburys"
       ],
       [
-        "Morrisons",
-        "Nutmeg"
+        "Morrisons Nutmeg",
+        "Nutmeg",
+        "Morrisons"
       ],
       [
         "Eco by Naty",
         "Naty"
+      ],
+      [
+        "Rascal + Friends",
+        "Rascals",
+        "Rascal"
       ]
+    ],
+    "known_category_brands": [
+      "Huggies",
+      "Kit & Kin",
+      "Pura",
+      "Bambo Nature",
+      "Eco by Naty",
+      "Naty",
+      "Peachies",
+      "Millie Moon",
+      "Coterie",
+      "WaterWipes",
+      "Bambino Mio",
+      "TotsBots",
+      "Bespoke",
+      "Boots",
+      "Waitrose",
+      "M&S",
+      "Aveeno",
+      "Mustela",
+      "Childs Farm",
+      "Sudocrem",
+      "Johnson's",
+      "Weleda",
+      "Lillydoo",
+      "Moltex",
+      "Pingo",
+      "DryNites",
+      "Goodnites",
+      "Bambo",
+      "Muumi Baby",
+      "HealthyBaby",
+      "Kudos",
+      "Merries",
+      "Mama Bear",
+      "Little Rascals"
     ]
   },
   "ES": {
@@ -104,20 +151,22 @@
       "Happyjama",
       "Splashers",
       "Cuidado Total",
-      "Básico",
       "Kandoo",
       "Harmonie"
     ],
     "known_brand_groups": [
       [
+        "Deliplus (Mercadona)",
         "Deliplus",
         "Mercadona"
       ],
       [
+        "Lupilu (Lidl)",
         "Lupilu",
         "Lidl"
       ],
       [
+        "Carrefour Baby",
         "Carrefour Baby",
         "Carrefour"
       ],
@@ -126,9 +175,56 @@
         "Naty"
       ],
       [
+        "Mamia (Aldi)",
         "Mamia",
         "Aldi"
+      ],
+      [
+        "Alcampo Baby",
+        "Alcampo",
+        "Auchan"
       ]
+    ],
+    "known_category_brands": [
+      "Huggies",
+      "Pingo",
+      "Chelino",
+      "Bambo Nature",
+      "Moltex",
+      "Eco by Naty",
+      "Naty",
+      "Lillydoo",
+      "Deliplus",
+      "Mercadona",
+      "Lupilu",
+      "Lidl",
+      "Carrefour",
+      "Dia",
+      "Eroski",
+      "Alcampo",
+      "Auchan",
+      "Aldi",
+      "Mamia",
+      "WaterWipes",
+      "Pura",
+      "Mustela",
+      "Chicco",
+      "Suavinex",
+      "Weleda",
+      "Avent",
+      "Merries",
+      "Muumi Baby",
+      "Kit & Kin",
+      "DryNites",
+      "Kandoo",
+      "Love & Green",
+      "Tidoo",
+      "Biobaby",
+      "Babylino",
+      "Bambino Mio",
+      "Isdin",
+      "Sebamed",
+      "Nenuco"
     ]
   },
   "FR": {
@@ -170,19 +266,23 @@
     ],
     "known_brand_groups": [
       [
+        "Lupilu (Lidl)",
         "Lupilu",
         "Lidl"
       ],
       [
+        "Mots d'Enfants (Leclerc)",
         "Mots d'Enfants",
         "E.Leclerc",
         "Leclerc"
       ],
       [
+        "Pommette (Intermarché)",
         "Pommette",
         "Intermarché"
       ],
       [
+        "Carrefour Baby",
         "Carrefour Baby",
         "Carrefour"
       ],
@@ -190,6 +290,34 @@
         "Eco by Naty",
         "Naty"
       ]
+    ],
+    "known_category_brands": [
+      "Les Petits Culottés",
+      "Love & Green",
+      "Joone",
+      "Lillydoo",
+      "Tidoo",
+      "Biolane",
+      "Carryboo",
+      "Little Big Change",
+      "La Marque en Moins",
+      "Lotus Baby",
+      "Huggies",
+      "Bambo Nature",
+      "Eco by Naty",
+      "Pingo",
+      "Moltex",
+      "WaterWipes",
+      "Mustela",
+      "Weleda",
+      "Klorane",
+      "U Tout Petits",
+      "Auchan Baby",
+      "Cora",
+      "DryNites",
+      "Pura",
+      "Kit & Kin",
+      "Koosh"
     ]
   },
   "DE": {
@@ -232,18 +360,22 @@
     ],
     "known_brand_groups": [
       [
+        "Babylove (dm)",
         "Babylove",
         "dm"
       ],
       [
+        "Babydream (Rossmann)",
         "Babydream",
         "Rossmann"
       ],
       [
+        "Lupilu (Lidl)",
         "Lupilu",
         "Lidl"
       ],
       [
+        "Mamia (Aldi)",
         "Mamia",
         "Aldi"
       ],
@@ -251,6 +383,36 @@
         "Eco by Naty",
         "Naty"
       ]
+    ],
+    "known_category_brands": [
+      "Lillydoo",
+      "Hipp",
+      "HiPP",
+      "Babylove",
+      "Babydream",
+      "Lupilu",
+      "Mamia",
+      "Huggies",
+      "Bambo Nature",
+      "Eco by Naty",
+      "Moltex",
+      "Pingo",
+      "Rascal + Friends",
+      "WaterWipes",
+      "Weleda",
+      "Bübchen",
+      "Penaten",
+      "Elkos",
+      "Edeka",
+      "Rewe",
+      "Kaufland",
+      "K-Classic",
+      "Jolie",
+      "Beauty Baby",
+      "Müller",
+      "Swilet",
+      "Muumi Baby",
+      "DryNites"
     ]
   },
   "PL": {
@@ -291,14 +453,17 @@
     ],
     "known_brand_groups": [
       [
+        "Dada (Biedronka)",
         "Dada",
         "Biedronka"
       ],
       [
+        "Lupilu (Lidl)",
         "Lupilu",
         "Lidl"
       ],
       [
+        "Babydream (Rossmann)",
         "Babydream",
         "Rossmann"
       ],
@@ -306,6 +471,29 @@
         "Eco by Naty",
         "Naty"
       ]
+    ],
+    "known_category_brands": [
+      "Dada",
+      "Lupilu",
+      "Babydream",
+      "Bella Baby Happy",
+      "Happy",
+      "Huggies",
+      "Bambiboo",
+      "Bambo Nature",
+      "Eco by Naty",
+      "Lillydoo",
+      "Moltex",
+      "Pingo",
+      "WaterWipes",
+      "Kindii",
+      "Mustela",
+      "Hipp",
+      "Muumi Baby",
+      "Kolorky",
+      "Funnies",
+      "Toujours",
+      "Pura"
     ]
   },
   "RO": {
@@ -347,17 +535,44 @@
     ],
     "known_brand_groups": [
       [
+        "Lupilu (Lidl)",
         "Lupilu",
         "Lidl"
       ],
       [
-        "Fred & Flo",
-        "Tesco"
+        "Babylove (dm)",
+        "Babylove",
+        "dm"
       ],
       [
         "Eco by Naty",
         "Naty"
       ]
+    ],
+    "known_category_brands": [
+      "Huggies",
+      "Lupilu",
+      "Babylove",
+      "Pufies",
+      "Bella Baby Happy",
+      "Happy",
+      "Bambo Nature",
+      "Eco by Naty",
+      "Lillydoo",
+      "Moltex",
+      "Pingo",
+      "WaterWipes",
+      "Mustela",
+      "Chicco",
+      "Hipp",
+      "Pura",
+      "Kit & Kin",
+      "K-Classic",
+      "Carrefour Baby",
+      "Auchan Baby",
+      "Molfix",
+      "Sleepy",
+      "Evy Baby"
     ]
   },
   "OTHER": {
@@ -392,6 +607,21 @@
         "Eco by Naty",
         "Naty"
       ]
+    ],
+    "known_category_brands": [
+      "Huggies",
+      "Bambo Nature",
+      "Eco by Naty",
+      "Lillydoo",
+      "Pingo",
+      "Moltex",
+      "Kit & Kin",
+      "Pura",
+      "WaterWipes",
+      "Honest",
+      "Coterie",
+      "Millie Moon",
+      "Rascal + Friends"
     ]
   }
 }

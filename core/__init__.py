@@ -1,1 +1,1 @@
-"""Core analytics engine for Nexus GEO Studio."""
+"""Core response analysis engine for Nexus GEO Reader."""

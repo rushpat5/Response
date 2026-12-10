@@ -1,4 +1,4 @@
-"""Response Forensics Excel Pack (.xlsx) — exports Shutouts, Proof Points, Pushback, Blockers & Diffs."""
+"""Research-Backed Response Forensics Excel Pack (.xlsx)."""
 from __future__ import annotations
 
 import io
@@ -38,8 +38,11 @@ def _write(wb: Workbook, name: str, df: Optional[pd.DataFrame]) -> None:
 def build_forensics_excel(
     battleground_df: pd.DataFrame,
     queue_df: pd.DataFrame,
+    stability_res: Dict[str, Any],
     proof_matrix_df: pd.DataFrame,
+    ghost_res: Dict[str, Any],
     pushback_df: pd.DataFrame,
+    engine_dna_res: Dict[str, pd.DataFrame],
     kingmakers_df: pd.DataFrame,
     blockers_df: pd.DataFrame,
     blocker_urls_df: pd.DataFrame,
@@ -49,20 +52,24 @@ def build_forensics_excel(
     wb = Workbook()
     wb.remove(wb.active)
 
-    _write(wb, "1_SubTopic_Battleground", battleground_df)
+    _write(wb, "1_SubTopic_BlindSpots", battleground_df)
     _write(wb, "2_Shutout_&_Split_Prompts", queue_df.drop(columns=["Prompt_Key"], errors="ignore"))
-    _write(wb, "3_ProofPoints_Us_vs_Rivals", proof_matrix_df)
-    _write(wb, "4_AI_Pushback_Quotes", pushback_df)
-    _write(wb, "5_Blocker_3PP_Sites", blockers_df)
-    _write(wb, "6_Kingmaker_3PP_Sites", kingmakers_df)
-    _write(wb, "7_Blocker_URLs_To_Pitch", blocker_urls_df)
+    if stability_res.get("enabled"):
+        _write(wb, "3_MultiRun_Stability", stability_res.get("pairs", pd.DataFrame()).drop(columns=["Prompt_Key"], errors="ignore"))
+    _write(wb, "4_ProofPoints_Us_vs_Rivals", proof_matrix_df)
+    _write(wb, "5_Ghost_Citations_By_Engine", ghost_res.get("by_platform"))
+    _write(wb, "6_AI_Pushback_Quotes", pushback_df)
+    _write(wb, "7_Engine_Source_DNA", engine_dna_res.get("engine_dna"))
+    _write(wb, "8_Blocker_3PP_Sites", blockers_df)
+    _write(wb, "9_Kingmaker_3PP_Sites", kingmakers_df)
+    _write(wb, "10_Blocker_URLs_To_Pitch", blocker_urls_df)
+    _write(wb, "11_Stale_Citations_Pre2024", engine_dna_res.get("stale_urls"))
     if diff_res:
-        _write(wb, "8_Platform_Behavior_Shift", diff_res.get("platform_behavior_shift"))
         pd_df = diff_res.get("paired_diffs", pd.DataFrame())
         if not pd_df.empty:
             cols = [c for c in ["AI Platform", "Topic", "Sub-topic", "Branded / Non-Branded", "Shift_Type", "first_brand_A", "first_brand_B", "New Domains Cited", "Domains Dropped", "Word_Delta", "Prompt (English)"] if c in pd_df.columns]
-            _write(wb, "9_Before_After_Diffs", pd_df[pd_df["Shift_Type"] != "Unchanged"][cols].head(5000))
-    _write(wb, "10_Data_Hygiene_Audit", audit.get("run_summary"))
+            _write(wb, "12_Before_After_Diffs", pd_df[pd_df["Shift_Type"] != "Unchanged"][cols].head(5000))
+    _write(wb, "13_Data_Hygiene_Audit", audit.get("run_summary"))
 
     buf = io.BytesIO()
     wb.save(buf)

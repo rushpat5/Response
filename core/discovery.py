@@ -1,4 +1,4 @@
-"""High-precision, region-agnostic free-flow brand discovery directly from uploaded LLM responses."""
+"""High-accuracy hybrid brand discovery: catches all real market brands + novel brands with zero heading noise."""
 from __future__ import annotations
 
 import re
@@ -10,57 +10,66 @@ import pandas as pd
 from core.loader import load_json_config, normalize_text_key
 
 BOLD_LIST_RE = re.compile(
-    r"(?m)(?:^\s*(?:[\*\-•]|\d+[\.\)])\s*)(?:\d+[\.\)]\s*)?\*{2}([^*\n:|]{2,36}?)(?::|\*{2}|\s*\()"
+    r"(?m)(?:^\s*(?:[\*\-•]|\d+[\.\)])\s*)(?:\d+[\.\)]\s*)?\*{2}([^*\n:|]{2,34}?)(?::|\*{2}|\s*\()"
 )
 HEADING_RE = re.compile(
-    r"(?m)^#{1,4}\s*(?:\d+[\.\)]\s*)?\*{0,2}([A-ZÀ-ÖØ-ÞŁŚŻŹĆŃĂÂÎȘȚ][^\n:()|]{1,32}?)\*{0,2}\s*$"
+    r"(?m)^#{1,4}\s*(?:\d+[\.\)]\s*)?\*{0,2}([A-ZÀ-ÖØ-ÞŁŚŻŹĆŃĂÂÎȘȚ][^\n:()|]{1,30}?)\*{0,2}\s*$"
 )
 TABLE_CELL_RE = re.compile(
-    r"(?m)^\|\s*\*{0,2}([A-ZÀ-ÖØ-ÞŁŚŻŹĆŃĂÂÎȘȚ][^\n|()]{1,30}?)\*{0,2}\s*\|"
+    r"(?m)^\|\s*\*{0,2}([A-ZÀ-ÖØ-ÞŁŚŻŹĆŃĂÂÎȘȚ][^\n|()]{1,28}?)\*{0,2}\s*\|"
 )
-NUMBERED_PLAIN_RE = re.compile(
-    r"(?m)^\s*\d+[\.\)]\s+([A-ZÀ-ÖØ-ÞŁŚŻŹĆŃĂÂÎȘȚ][A-Za-zÀ-ÖØ-öø-ÿŁłŚśŻżŹźĆćŃńĂăÂâÎîȘșȚț&+\- ]{1,26}?)(?:\s*[:\-–—(]|\s*$)"
-)
+
+# TOKEN-LEVEL BAN: If ANY word inside a discovered candidate is in this set, it is NEVER a baby-care brand!
+# Completely prevents "Source", "Sources Used", "Key Takeaway", "Safety Tip", "Price Comparison", etc.
+BANNED_TOKENS = {
+    # Meta / Citation / Structure words (all 6 languages)
+    "source", "sources", "reference", "references", "citation", "citations", "used", "cited",
+    "fuente", "fuentes", "consultadas", "referencia", "referencias", "quelle", "quellen",
+    "zrodlo", "zrodla", "sursa", "surse", "link", "links", "url", "urls", "website", "websites",
+    "summary", "verdict", "conclusion", "takeaway", "takeaways", "overview", "recap", "resumen",
+    "fazit", "podsumowanie", "rezumat", "concluzie", "key", "bottom", "line", "final", "quick",
+    "answer", "answers", "response", "question", "questions", "note", "notes", "important",
+    "tip", "tips", "advice", "guide", "step", "steps", "option", "options", "choice", "choices",
+    "pros", "cons", "pro", "con", "advantage", "advantages", "disadvantage", "disadvantages",
+    "benefit", "benefits", "feature", "features", "drawback", "drawbacks", "detail", "details",
+    "comparison", "compare", "comparativa", "vergleich", "porownanie", "comparatie",
+    "recommendation", "recommendations", "recommended", "best", "top", "worst", "winner",
+    "alternative", "alternatives", "review", "reviews", "rating", "ratings", "score", "test", "tests",
+    "study", "studies", "research", "evidence", "proof", "result", "results", "data", "fact", "facts",
+    # Category / Generic Parenting words
+    "nappy", "nappies", "diaper", "diapers", "panal", "panales", "couche", "couches", "windel", "windeln",
+    "pielucha", "pieluchy", "pieluszki", "scutec", "scutece", "wipe", "wipes", "toallitas", "lingettes",
+    "pant", "pants", "pull", "pullup", "pullups", "cloth", "disposable", "reusable", "swim",
+    "brand", "brands", "marca", "marcas", "marque", "marques", "marke", "marken", "marka", "marki",
+    "product", "products", "range", "model", "type", "types", "size", "sizes", "talla", "taille", "grosse",
+    "baby", "babies", "newborn", "newborns", "toddler", "toddlers", "child", "children", "infant", "parent", "parents",
+    "bebe", "bebes", "padres", "eltern", "dziecko", "rodzice", "bebelus", "parinti",
+    "skin", "rash", "sensitive", "hypoallergenic", "safety", "safe", "toxic", "nontoxic", "chemical", "chemicals",
+    "ingredient", "ingredients", "material", "materials", "fragrance", "perfume", "lotion", "chlorine",
+    "absorption", "absorbency", "leak", "leaks", "leakage", "dryness", "comfort", "softness", "fit", "breathability",
+    "sleep", "overnight", "night", "nighttime", "daytime", "routine", "care", "hygiene", "change", "changing",
+    "price", "cost", "budget", "value", "affordable", "expensive", "premium", "cheap", "deal", "deals", "bargain",
+    "sustainability", "sustainable", "eco", "organic", "natural", "biodegradable", "certification", "certifications",
+    "check", "warning", "caution", "myth", "truth", "why", "how", "what", "when", "where", "which", "who",
+    # Publishers, NGOs, Institutions, Certifications, Retailers-as-guides
+    "nhs", "aap", "aep", "who", "oms", "cdc", "nice", "unicef", "ocu", "anses", "uokik", "imid", "fda",
+    "ministry", "ministerio", "academy", "association", "society", "institute", "hospital", "clinic", "university",
+    "pediatrician", "pediatricians", "midwife", "midwives", "doctor", "doctors", "dermatologist",
+    "oeko", "tex", "oekotex", "standard", "fsc", "tcf", "ecf", "sap", "dermatest", "ecolabel", "blauer", "engel",
+    "nordic", "swan", "stiftung", "warentest", "okotest", "millions", "choisir",
+    "mumsnet", "netmums", "madeformums", "babycenter", "healthychildren", "mayo", "bumdeal", "whattoexpect",
+    "amazon", "google", "youtube", "instagram", "facebook", "tiktok", "reddit", "wikipedia", "trustpilot",
+    "good", "housekeeping", "consumer", "reports", "pais", "mundo", "hola", "abc", "familia",
+    "description", "descripcion", "location", "availability", "verdict", "example", "examples", "general",
+    "supermarket", "own", "store", "online", "bulk", "pack", "packs", "starter", "trap", "sizing",
+}
 
 NOISE_PATTERNS = [
     re.compile(r"^\d+$"),
-    re.compile(r"^\d+\s*(?:%|€|£|\$|kg|g|ml|cm|mm|h|hrs|horas|heures|stunden|godzin|ore|mois|meses|months|monate|miesi)", re.I),
-    re.compile(r"^(?:size|talla|taille|gr[oö][sß]e|rozmiar|m[aă]rimea?)\s*\d", re.I),
-    re.compile(r"^(?:step|etapa|[eé]tape|schritt|krok|pasul?|day|d[ií]a|jour|tag|dzie[nń]|ziua)\s*\d", re.I),
-    re.compile(r"^(?:phase|fase|stage|option|opci[oó]n|tip|consejo|conseil|hinweis|wskaz[oó]wka|sfat)", re.I),
+    re.compile(r"^\d+\s*(?:%|€|£|\$|kg|g|ml|cm|mm|h|hrs|horas|heures|stunden|godzin|ore)", re.I),
     re.compile(r"^(?:https?://|www\.)", re.I),
     re.compile(r"[?!]$"),
-    # Institutional / Government / Medical / Media words — never a baby-care competitor brand!
-    re.compile(
-        r"\b(?:ministry|ministerio|minist[eè]re|ministerium|ministerstwo|ministerul|"
-        r"academy|academia|acad[eé]mie|akademie|akademia|"
-        r"association|asociaci[oó]n|verband|stowarzyszenie|asocia[tț]ia|"
-        r"society|sociedad|soci[eé]t[eé]|gesellschaft|towarzystwo|"
-        r"institute|instituto|institut|instytut|"
-        r"organization|organización|organisation|organizacja|"
-        r"hospital|cl[ií]nica|clinic|klinik|szpital|"
-        r"university|universidad|universit[eé]|universit[aä]t|"
-        r"government|gobierno|gouvernement|regierung|sanidad|pediatrics|pediatr[ií]a|"
-        r"foundation|fundaci[oó]n|commission|comisi[oó]n|standard\s+\d+|"
-        r"capacidad|absorci[oó]n|sequedad|protecci[oó]n|comparativa|gu[ií]a|an[aá]lisis|estudio|opiniones|familia|revista)\b",
-        re.I,
-    ),
 ]
-
-# Lowercase connectors inside multi-word headings like "Capacidad de absorción", "Absorción y sequedad", "Academy of Pediatrics"
-BAD_INNER_CONNECTORS = {"de", "del", "la", "el", "los", "las", "y", "e", "o", "en", "para", "con", "sin", "of", "the", "for", "with", "in", "on", "to", "du", "des", "et", "pour", "avec", "von", "für", "und", "mit", "do", "dla", "z", "i", "din", "cu", "și"}
-# Allowed brand connectors (e.g. "Eco by Naty", "Kit & Kin", "Love & Green", "Fred & Flo", "Rascal + Friends", "Mots d'Enfants")
-ALLOWED_BRAND_CONNECTORS = {"by", "&", "+"}
-
-UNIVERSAL_STOP_PREFIXES = (
-    "how ", "what ", "why ", "when ", "where ", "best ", "top ", "for ", "if ",
-    "como ", "cómo ", "que ", "qué ", "por ", "para ", "cuando ", "cuándo ", "mejor", "sin ", "con ",
-    "comment ", "pourquoi ", "quand ", "meilleur", "sans ", "avec ", "pour ",
-    "wie ", "was ", "warum ", "wann ", "beste", "ohne ", "mit ", "für ",
-    "jak ", "co ", "dlaczego ", "kiedy ", "najlepsz", "dla ", "bez ", "czy ",
-    "cum ", "ce ", "de ce ", "când ", "cel mai ", "cea mai ", "pentru ", "fără ",
-)
-ARTICLE_PREFIXES = ("the ", "a ", "an ", "los ", "las ", "el ", "la ", "un ", "una ", "les ", "des ", "une ", "die ", "der ", "das ", "ein ", "eine ")
 
 
 def _clean_candidate(raw: str) -> str:
@@ -69,234 +78,205 @@ def _clean_candidate(raw: str) -> str:
     return re.sub(r"\s+", " ", s)
 
 
-def _is_noise(candidate: str, stop_set: set) -> bool:
-    if not candidate or len(candidate) < 2 or len(candidate) > 28:
-        return True
-    words = candidate.split()
-    if len(words) > 3:
-        return True
+def _has_banned_token(candidate: str) -> bool:
     norm = normalize_text_key(candidate)
-    if norm in stop_set or len(norm) < 2:
+    # Split on whitespace and punctuation
+    tokens = [t for t in re.split(r"[^a-z0-9]+", norm) if t]
+    if not tokens:
         return True
-    if any(norm.startswith(p) for p in UNIVERSAL_STOP_PREFIXES):
-        return True
-    if any(pat.search(candidate) for pat in NOISE_PATTERNS):
-        return True
-    if candidate == candidate.lower() and not any(ch.isdigit() for ch in candidate):
-        return True
-    # Reject article-prefixed phrases unless it's a real Title-Cased brand like "Les Petits Culottés"
-    if any(norm.startswith(a) for a in ARTICLE_PREFIXES):
-        cap_words = sum(1 for w in words[1:] if w and w[0].isupper())
-        if cap_words < max(2, len(words) - 1):
-            return True
-    # Reject multi-word phrases containing generic lowercase connectors ("Capacidad de absorción", "Absorción y sequedad")
-    if len(words) >= 2:
-        for w in words[1:]:
-            wl = w.lower()
-            if wl in ALLOWED_BRAND_CONNECTORS:
-                continue
-            if wl in BAD_INNER_CONNECTORS or w[0].islower():
-                return True
-    return False
+    # Allow "eco" ONLY in "Eco by Naty" (handled via known pool); otherwise ban generic tokens
+    return any(t in BANNED_TOKENS for t in tokens)
 
 
-def discover_brands_freeflow(
+def discover_brands_hybrid(
     df: pd.DataFrame,
     primary_brand: str,
     primary_aliases: List[str],
     sister_brands: List[str],
     language: str = "en",
     known_brand_groups: Optional[List[List[str]]] = None,
-    max_candidates: int = 25,
+    known_category_brands: Optional[List[str]] = None,
+    max_novel: int = 8,
     min_hits: int = 3,
 ) -> pd.DataFrame:
     """
-    High-precision free-flow brand discovery directly from uploaded AI responses.
-    Automatically eliminates generic headings, institutions, and duplicate brand variants
-    (e.g. merges Eco by Naty + Naty, Deliplus + Mercadona when both appear).
+    Two-tier high-accuracy brand discovery:
+      Tier 1 (Verified Market Brands): Scans your uploaded responses for all real category brands
+              & retail groups that ACTUALLY appear in this file (catches plain-text platforms too!).
+      Tier 2 (Emerging / Novel Brands): Structurally discovers any NEW brand not in the pool,
+              strictly gated by token-level noise bans (so 'Source' / 'Sources Used' can NEVER appear).
     """
-    lexicons = load_json_config("lexicons.json")
-    stop_list = list(lexicons.get("en", {}).get("non_brand_headings", []))
-    if language in lexicons:
-        stop_list += lexicons[language].get("non_brand_headings", [])
-    stop_set = {normalize_text_key(x) for x in stop_list}
-
     valid_bodies = df.loc[~df["is_error_or_empty"], "clean_body"].dropna().astype(str)
     if valid_bodies.empty:
-        return pd.DataFrame(columns=["Include", "Brand", "Role", "Aliases (| separated)", "Structural Hits", "Total Row Mentions"])
+        return pd.DataFrame(columns=["Include", "Brand", "Role", "Aliases (| separated)", "Answers Found In"])
 
-    scan_bodies = valid_bodies.iloc[-6000:] if len(valid_bodies) > 6000 else valid_bodies
-    scale_factor = len(valid_bodies) / len(scan_bodies)
-
-    norm_counts: Counter = Counter()
-    surface_counts: Dict[str, Counter] = defaultdict(Counter)
-
-    for body in scan_bodies:
-        row_seen = set()
-        for pat in (BOLD_LIST_RE, HEADING_RE, TABLE_CELL_RE, NUMBERED_PLAIN_RE):
-            for match in pat.findall(body):
-                cand = _clean_candidate(match)
-                if _is_noise(cand, stop_set):
-                    continue
-                norm = normalize_text_key(cand)
-                if norm not in row_seen:
-                    norm_counts[norm] += 1
-                    row_seen.add(norm)
-                surface_counts[norm][cand] += 1
-
-    # Canonical casing per entity
-    canonical_name: Dict[str, str] = {}
-    for norm, sc in surface_counts.items():
-        top_forms = sc.most_common(5)
-        best = top_forms[0][0]
-        if best.isupper() and len(top_forms) > 1:
-            for alt, cnt in top_forms[1:]:
-                if not alt.isupper() and cnt >= top_forms[0][1] * 0.2:
-                    best = alt
-                    break
-        elif best.isupper() and len(best) > 4:
-            best = best.title()
-        canonical_name[norm] = best
+    scan_bodies = valid_bodies.iloc[-8000:] if len(valid_bodies) > 8000 else valid_bodies
+    scale = len(valid_bodies) / len(scan_bodies)
 
     primary_norm = normalize_text_key(primary_brand)
     sister_norms = {normalize_text_key(s): s for s in sister_brands if s}
 
-    # Build optional retail-brand alias consolidation map (only activates if discovered in text!)
-    group_parent: Dict[str, str] = {}
-    group_display: Dict[str, str] = {}
-    group_all_forms: Dict[str, List[str]] = {}
-    for grp in (known_brand_groups or []):
-        if len(grp) >= 2:
-            parent_norm = normalize_text_key(grp[0])
-            group_display[parent_norm] = grp[0]
-            group_all_forms[parent_norm] = list(grp)
-            for member in grp:
-                group_parent[normalize_text_key(member)] = parent_norm
-
-    root_norms = set(n for n, c in norm_counts.items() if c >= min_hits and len(n.split()) == 1)
-    root_norms.add(primary_norm)
-    root_norms.update(sister_norms.keys())
-
-    merged_counts: Counter = Counter()
-    merged_aliases: Dict[str, set] = defaultdict(set)
-
-    for norm, cnt in norm_counts.items():
-        if cnt < min_hits:
-            continue
-        # 1. Check regional retail group (e.g. Mercadona -> Deliplus, Naty -> Eco by Naty)
-        if norm in group_parent:
-            parent = group_parent[norm]
-            merged_counts[parent] += cnt
-            for gform in group_all_forms[parent]:
-                merged_aliases[parent].add(gform)
-            canonical_name[parent] = group_display[parent]
-            continue
-
-        tokens = norm.split()
-        # 2. Check sub-line root merge ("Huggies Extra Care" -> "Huggies", "Chelino Nature" -> "Chelino")
-        if len(tokens) >= 2 and tokens[0] in root_norms and len(tokens[0]) >= 4:
-            parent = group_parent.get(tokens[0], tokens[0])
-            merged_counts[parent] += cnt
-            merged_aliases[parent].add(canonical_name.get(parent, parent.title()))
-        # 3. Check tail root merge ("Eco by Naty" already handled, or "Pañales Pingo" -> "Pingo")
-        elif len(tokens) >= 2 and tokens[-1] in root_norms and len(tokens[-1]) >= 4 and tokens[0] not in ("bambo", "kit", "love", "les", "fred", "little", "happy", "rascal"):
-            parent = group_parent.get(tokens[-1], tokens[-1])
-            merged_counts[parent] += cnt
-            merged_aliases[parent].add(canonical_name.get(parent, parent.title()))
-        else:
-            merged_counts[norm] += cnt
-            for form, _ in surface_counts[norm].most_common(4):
-                merged_aliases[norm].add(form)
-
-    # Capitalization-consistency filter strips generic common nouns across ALL 6 languages
-    used_norms = {primary_norm} | set(sister_norms.keys())
-    raw_ranked = [(n, c) for n, c in merged_counts.most_common(max_candidates * 3) if n not in used_norms]
-
-    sample_text_for_cap = "\n".join(scan_bodies.iloc[:1500].tolist())
-    filtered_candidates = []
-    for norm, struct_cnt in raw_ranked:
-        canon = canonical_name.get(norm, norm.title())
-        if len(canon.split()) == 1 and len(sample_text_for_cap) > 200:
-            all_hits = len(re.findall(r"(?<!\w)" + re.escape(canon) + r"(?!\w)", sample_text_for_cap, re.IGNORECASE))
-            cap_hits = len(re.findall(r"(?<!\w)(?:" + re.escape(canon[0].upper() + canon[1:]) + "|" + re.escape(canon.upper()) + r")(?!\w)", sample_text_for_cap))
-            if all_hits >= 5 and cap_hits / all_hits < 0.55:
-                continue
-        filtered_candidates.append((norm, struct_cnt, canon))
-        if len(filtered_candidates) >= max_candidates:
-            break
-
-    # Fast single-pass row mention count across scan_bodies
+    # Build Tier 1 entity dictionary (Own Brand + Sister + Retail Groups + Known Category Brands)
     entity_aliases: Dict[str, List[str]] = {}
-    entity_meta: Dict[str, Dict[str, Any]] = {}
+    entity_role: Dict[str, str] = {}
+    covered_norms = set()
 
-    prim_aliases_clean = sorted(set([primary_brand] + list(primary_aliases)))
-    entity_aliases[primary_brand] = prim_aliases_clean
-    entity_meta[primary_brand] = {"Role": "Own Brand", "Structural Hits": int(round(merged_counts.get(primary_norm, 0) * scale_factor))}
+    # Own brand
+    p_als = list(dict.fromkeys([primary_brand] + list(primary_aliases)))
+    entity_aliases[primary_brand] = p_als
+    entity_role[primary_brand] = "Own Brand"
+    for a in p_als:
+        covered_norms.add(normalize_text_key(a))
 
-    for s_norm, s_name in sister_norms.items():
-        entity_aliases[s_name] = [s_name]
-        entity_meta[s_name] = {"Role": "Sister / Global Brand", "Structural Hits": int(round(merged_counts.get(s_norm, 0) * scale_factor))}
+    # Sister brand(s)
+    for sn, sname in sister_norms.items():
+        if sn not in covered_norms:
+            entity_aliases[sname] = [sname]
+            entity_role[sname] = "Sister / Global Brand"
+            covered_norms.add(sn)
 
-    for norm, struct_cnt, canon in filtered_candidates:
-        aliases = [canon] + sorted(merged_aliases.get(norm, set()))
-        seen_low = set()
-        uniq_aliases = []
-        for a in aliases:
-            al = a.lower()
-            if al not in seen_low:
-                seen_low.add(al)
-                uniq_aliases.append(a)
-        entity_aliases[canon] = uniq_aliases[:4]
-        entity_meta[canon] = {"Role": "Competitor", "Structural Hits": int(round(struct_cnt * scale_factor))}
+    # Known retail brand groups (e.g. ["Aldi Mamia", "Mamia", "Aldi"])
+    for grp in (known_brand_groups or []):
+        if not grp:
+            continue
+        display = grp[0]
+        als = list(dict.fromkeys(grp))
+        if normalize_text_key(display) in covered_norms:
+            continue
+        entity_aliases[display] = als
+        entity_role[display] = "Competitor"
+        for a in als:
+            covered_norms.add(normalize_text_key(a))
 
+    # Known European category brands
+    for kb in (known_category_brands or []):
+        nk = normalize_text_key(kb)
+        if not nk or nk in covered_norms:
+            continue
+        entity_aliases[kb] = [kb]
+        entity_role[kb] = "Competitor"
+        covered_norms.add(nk)
+
+    # Single combined regex pass for ALL Tier 1 brands across scan_bodies (ultra fast!)
     alias_to_brand: Dict[str, str] = {}
-    all_escaped: List[str] = []
+    all_esc: List[str] = []
     for bname, als in entity_aliases.items():
         for a in als:
-            key = normalize_text_key(a)
-            if key and key not in alias_to_brand:
-                alias_to_brand[key] = bname
-                all_escaped.append(re.escape(a))
-                if key != a.lower():
-                    all_escaped.append(re.escape(key))
+            k = normalize_text_key(a)
+            if k and k not in alias_to_brand:
+                alias_to_brand[k] = bname
+                all_esc.append(re.escape(a))
+                if k != a.lower():
+                    all_esc.append(re.escape(k))
 
-    all_escaped = sorted(set(all_escaped), key=len, reverse=True)
-    combined_re = re.compile(r"(?<!\w)(?:" + "|".join(all_escaped) + r")(?!\w)", re.IGNORECASE) if all_escaped else None
+    all_esc = sorted(set(all_esc), key=len, reverse=True)
+    comb_re = re.compile(r"(?<!\w)(?:" + "|".join(all_esc) + r")(?!\w)", re.IGNORECASE)
 
-    row_hits_counter: Counter = Counter()
-    if combined_re is not None:
-        for body in scan_bodies:
-            seen_b = set()
-            for m in combined_re.findall(body):
-                bn = alias_to_brand.get(normalize_text_key(m))
-                if bn:
-                    seen_b.add(bn)
-            for bn in seen_b:
-                row_hits_counter[bn] += 1
+    tier1_hits: Counter = Counter()
+    for body in scan_bodies:
+        seen = set()
+        for m in comb_re.findall(body):
+            bn = alias_to_brand.get(normalize_text_key(m))
+            if bn:
+                seen.add(bn)
+        for bn in seen:
+            tier1_hits[bn] += 1
 
-    ordered_names = [primary_brand] + list(sister_norms.values()) + [
-        c for _, _, c in sorted(filtered_candidates, key=lambda x: -row_hits_counter.get(x[2], 0))
-    ]
-    rows: List[Dict[str, Any]] = []
-    comp_rank = 0
-    for bname in ordered_names:
-        role = entity_meta[bname]["Role"]
-        est_hits = int(round(row_hits_counter.get(bname, 0) * scale_factor))
-        if role == "Sister / Global Brand" and est_hits == 0:
+    # Tier 2: Discover any EMERGING/NOVEL brand not already covered by Tier 1
+    novel_counts: Counter = Counter()
+    novel_surfaces: Dict[str, Counter] = defaultdict(Counter)
+    for body in scan_bodies:
+        row_seen = set()
+        for pat in (BOLD_LIST_RE, HEADING_RE, TABLE_CELL_RE):
+            for match in pat.findall(body):
+                cand = _clean_candidate(match)
+                if not cand or len(cand) < 3 or len(cand) > 24:
+                    continue
+                words = cand.split()
+                if len(words) > 2:
+                    continue
+                if any(np.search(cand) for np in NOISE_PATTERNS):
+                    continue
+                if cand == cand.lower():
+                    continue
+                if len(words) == 2 and words[1][0].islower() and words[1].lower() not in ("&", "+"):
+                    continue
+                nk = normalize_text_key(cand)
+                if nk in covered_norms or any(t in covered_norms for t in nk.split()):
+                    continue
+                if _has_banned_token(cand):
+                    continue
+                if nk not in row_seen:
+                    novel_counts[nk] += 1
+                    row_seen.add(nk)
+                novel_surfaces[nk][cand] += 1
+
+    # Strict capitalization consistency check on novel candidates
+    sample_blob = "\n".join(scan_bodies.iloc[:1500].tolist())
+    novel_rows = []
+    for nk, cnt in novel_counts.most_common(max_novel * 3):
+        if cnt < max(min_hits, 4):
             continue
-        if role == "Competitor" and est_hits < min_hits:
-            continue
-        include_flag = True if role != "Competitor" else (comp_rank < 12)
-        if role == "Competitor":
-            comp_rank += 1
-        rows.append({
-            "Include": include_flag,
-            "Brand": bname,
-            "Role": role,
-            "Aliases (| separated)": " | ".join(entity_aliases[bname]),
-            "Structural Hits": entity_meta[bname]["Structural Hits"],
-            "Total Row Mentions": est_hits,
+        canon = novel_surfaces[nk].most_common(1)[0][0]
+        if canon.isupper() and len(canon) > 4:
+            canon = canon.title()
+        if len(canon.split()) == 1 and len(sample_blob) > 200:
+            all_h = len(re.findall(r"(?<!\w)" + re.escape(canon) + r"(?!\w)", sample_blob, re.I))
+            cap_h = len(re.findall(r"(?<!\w)(?:" + re.escape(canon[0].upper() + canon[1:]) + "|" + re.escape(canon.upper()) + r")(?!\w)", sample_blob))
+            if all_h >= 4 and cap_h / all_h < 0.70:
+                continue
+        est = int(round(cnt * scale))
+        novel_rows.append({
+            "Include": False,  # Unchecked by default so novel entities NEVER accidentally poison data; user can 1-click tick!
+            "Brand": canon,
+            "Role": "Competitor",
+            "Aliases (| separated)": canon,
+            "Answers Found In": est,
         })
+        if len(novel_rows) >= max_novel:
+            break
+
+    # Assemble clean verified brand table
+    rows: List[Dict[str, Any]] = []
+    # Own Brand always first
+    rows.append({
+        "Include": True,
+        "Brand": primary_brand,
+        "Role": "Own Brand",
+        "Aliases (| separated)": " | ".join(entity_aliases[primary_brand]),
+        "Answers Found In": int(round(tier1_hits[primary_brand] * scale)),
+    })
+
+    # Sister Brand(s) if present
+    for sname in sister_norms.values():
+        est = int(round(tier1_hits[sname] * scale))
+        if est > 0:
+            rows.append({
+                "Include": True,
+                "Brand": sname,
+                "Role": "Sister / Global Brand",
+                "Aliases (| separated)": sname,
+                "Answers Found In": est,
+            })
+
+    # Tier 1 Verified Competitors actually present in uploaded file, ranked by volume
+    comp_candidates = [
+        (bn, int(round(tier1_hits[bn] * scale)))
+        for bn, rl in entity_role.items()
+        if rl == "Competitor" and int(round(tier1_hits[bn] * scale)) >= min_hits
+    ]
+    comp_candidates.sort(key=lambda x: -x[1])
+
+    for idx, (bn, est) in enumerate(comp_candidates):
+        rows.append({
+            "Include": idx < 18,  # Auto-track up to top 18 verified real competitors found in file
+            "Brand": bn,
+            "Role": "Competitor",
+            "Aliases (| separated)": " | ".join(entity_aliases[bn]),
+            "Answers Found In": est,
+        })
+
+    rows.extend(novel_rows)
     return pd.DataFrame(rows)
 
 

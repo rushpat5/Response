@@ -72,6 +72,8 @@ def enrich_responses(
     df: pd.DataFrame,
     brand_config: Dict[str, Any],
     language: str = "en",
+    bcom_domains: Optional[List[str]] = None,
+    sister_domains: Optional[List[str]] = None,
 ) -> pd.DataFrame:
     """
     Single-pass forensic tagging of every LLM response:
@@ -92,6 +94,8 @@ def enrich_responses(
     skep_re = re.compile(lang_lex.get("skepticism", lang_lex["hedging"]), re.IGNORECASE)
 
     own_brand = brand_config["own_brand"]
+    bcom_set = {d.lower().replace("www.", "").strip() for d in (bcom_domains or []) if d}
+    sister_set = {d.lower().replace("www.", "").strip() for d in (sister_domains or []) if d}
     role_map = brand_config["role_map"]
     brand_pats = compile_brand_patterns(brand_config["brands_map"])
 
@@ -104,6 +108,9 @@ def enrich_responses(
     own_recommended = np.zeros(n, dtype=bool)
     has_comp = np.zeros(n, dtype=bool)
     has_skepticism = np.zeros(n, dtype=bool)
+    bcom_cited = np.zeros(n, dtype=bool)
+    sister_cited = np.zeros(n, dtype=bool)
+    mc_quadrant_col: List[str] = []
 
     own_stance: List[str] = []
     outcome_col: List[str] = []
@@ -137,6 +144,10 @@ def enrich_responses(
         urls, doms = _extract_urls_and_domains(raw_resps[i], extra_cits[i])
         cited_domains_col.append("|".join(doms))
         cited_urls_col.append("|".join(urls[:40]))
+        is_bcom_c = any(any(d == b or d.endswith("." + b) for b in bcom_set) for d in doms) if bcom_set else False
+        is_sis_c = any(any(d == s or d.endswith("." + s) for s in sister_set) for d in doms) if sister_set else False
+        bcom_cited[i] = is_bcom_c
+        sister_cited[i] = is_sis_c
 
         # Brand mentions in order of appearance
         first_offsets: Dict[str, int] = {}
@@ -209,6 +220,16 @@ def enrich_responses(
         else:
             outcome_col.append("Contested — Behind Competitor")
 
+        # Kevin Indig / Semrush Mention vs. Citation Quadrant
+        if own_present[i] and bcom_cited[i]:
+            mc_quadrant_col.append("Named + Site Cited (Gold)")
+        elif own_present[i] and not bcom_cited[i]:
+            mc_quadrant_col.append("Named Only (3PP-Driven)")
+        elif (not own_present[i]) and bcom_cited[i]:
+            mc_quadrant_col.append("Ghost Citation (Site Cited, Not Named)")
+        else:
+            mc_quadrant_col.append("Neither Named Nor Cited")
+
     out["own_present"] = own_present
     out["own_rank"] = own_rank
     out["own_pos1"] = own_pos1
@@ -223,6 +244,9 @@ def enrich_responses(
     out["comps_found"] = comps_found_col
     out["cited_domains"] = cited_domains_col
     out["cited_urls"] = cited_urls_col
+    out["bcom_cited"] = bcom_cited
+    out["sister_cited"] = sister_cited
+    out["mc_quadrant"] = mc_quadrant_col
     out["word_count"] = word_counts
     out["has_table"] = has_table
     out["has_bullets"] = has_bullets
@@ -658,43 +682,264 @@ def build_kingmaker_blocker_sources(
     return {"kingmakers": kingmakers, "blockers": blockers, "blocker_urls": blocker_urls}
 
 
+
+# =============================================================================
+# RESEARCH-BACKED GEO MODULES (SparkToro Volatility, Semrush Ghost Citations, Engine DNA)
+# =============================================================================
+def build_multirun_stability(
+    all_dates_nb_df: pd.DataFrame,
+    max_recent_runs: int = 5,
+    min_runs_required: int = 3,
+) -> Dict[str, Any]:
+    """
+    SparkToro / Rand Fishkin (2026) Multi-Run Consistency Engine:
+    Single-run AI rankings fluctuate wildly (<1% identical lists). Across 3+ runs,
+    separates 'Structural Competitor Losses' from 'Volatile / Coin-Flip' LLM noise
+    and 'Rock-Solid Wins'.
+    """
+    dates = sorted(all_dates_nb_df["Date_str"].unique().tolist())
+    if len(dates) < min_runs_required or all_dates_nb_df.empty:
+        return {"enabled": False, "runs_used": dates, "summary": pd.DataFrame(), "pairs": pd.DataFrame(), "subtopic_stability": pd.DataFrame()}
+
+    use_dates = dates[-max_recent_runs:]
+    sub = all_dates_nb_df[all_dates_nb_df["Date_str"].isin(use_dates)].copy()
+
+    pairs = sub.groupby(["Prompt_Key", "Topic", "Sub-topic", "Prompt (English)", "AI Platform"]).agg(
+        Runs=("own_present", "size"),
+        Wins=("own_present", "sum"),
+        Shutouts=("outcome", lambda s: int((s == "Shutout (Competitors Only)").sum())),
+    ).reset_index()
+    pairs = pairs[pairs["Runs"] >= min_runs_required].copy()
+    if pairs.empty:
+        return {"enabled": False, "runs_used": use_dates, "summary": pd.DataFrame(), "pairs": pd.DataFrame(), "subtopic_stability": pd.DataFrame()}
+
+    pairs["Win_Rate_Pct"] = (pairs["Wins"] / pairs["Runs"] * 100).round(1)
+
+    def _classify(r: pd.Series) -> str:
+        if r["Win_Rate_Pct"] >= 80.0:
+            return "Rock-Solid Win (80–100%)"
+        if r["Win_Rate_Pct"] >= 20.0:
+            return "Volatile / Coin-Flip (20–79%)"
+        if r["Shutouts"] >= r["Runs"] * 0.5:
+            return "Structural Competitor Loss (0–19%)"
+        return "Consistently Advice-Only (0–19%)"
+
+    pairs["Stability"] = pairs.apply(_classify, axis=1)
+
+    # Platform-level volatility summary
+    plat_stab = (pd.crosstab(pairs["AI Platform"], pairs["Stability"], normalize="index") * 100).round(1).reset_index()
+
+    # Sub-topic structural loss vs volatile breakdown
+    sub_stab = pairs.groupby(["Topic", "Sub-topic"]).agg(
+        Tracked_Pairs=("Runs", "size"),
+        Structural_Losses=("Stability", lambda s: int((s == "Structural Competitor Loss (0–19%)").sum())),
+        Volatile_Pairs=("Stability", lambda s: int((s == "Volatile / Coin-Flip (20–79%)").sum())),
+        Rock_Solid_Wins=("Stability", lambda s: int((s == "Rock-Solid Win (80–100%)").sum())),
+    ).reset_index()
+
+    return {
+        "enabled": True,
+        "runs_used": use_dates,
+        "summary": plat_stab,
+        "pairs": pairs.sort_values(["Stability", "Shutouts"], ascending=[False, False]).reset_index(drop=True),
+        "subtopic_stability": sub_stab,
+    }
+
+
+def build_ghost_citation_audit(nb_df: pd.DataFrame) -> Dict[str, Any]:
+    """
+    Kevin Indig / Semrush (June 2026) & Drew Garrett (Dec 2026) Mention vs. Citation Audit:
+    Separates Gold (Named + Site Cited), Ghost Citations (Site Cited, Brand NOT Named!),
+    and 3PP-Driven Mentions (Named without B.com link), by AI Platform and Search Intent.
+    """
+    if nb_df.empty or "mc_quadrant" not in nb_df.columns:
+        return {"counts": {}, "by_platform": pd.DataFrame(), "by_intent": pd.DataFrame(), "ghost_rows": pd.DataFrame()}
+
+    counts = nb_df["mc_quadrant"].value_counts().to_dict()
+    by_plat = pd.crosstab(nb_df["AI Platform"], nb_df["mc_quadrant"]).reset_index()
+    by_intent = (pd.crosstab(nb_df["Search Intent"], nb_df["mc_quadrant"], normalize="index") * 100).round(1).reset_index()
+    ghost_rows = nb_df[nb_df["mc_quadrant"] == "Ghost Citation (Site Cited, Not Named)"].copy().reset_index(drop=True)
+
+    return {
+        "counts": counts,
+        "by_platform": by_plat,
+        "by_intent": by_intent,
+        "ghost_rows": ghost_rows,
+    }
+
+
+def _classify_url_content_type(url: str, dom: str) -> str:
+    u = url.lower()
+    if any(x in dom for x in ("youtube.com", "youtu.be", "instagram.com", "tiktok.com", "facebook.com", "pinterest.")):
+        return "Social & Video"
+    if any(x in dom for x in ("reddit.com", "mumsnet.com", "netmums.com", "whattoexpect.com", "babycenter.", "enfemenino.", "quora.com")) or "/forum" in u or "/foro" in u:
+        return "Forums & Communities"
+    if any(x in dom for x in ("amazon.", "mercadona.", "carrefour.", "walmart.", "boots.com", "tesco.com", "asda.com", "aldi.", "lidl.", "atida.", "dosfarma.", "farmaciasdirect.", "promofarma.", "idealo.", "alcampo.", "elcorteingles.", "dm.de", "rossmann.", "empik.", "emag.")):
+        return "Retailers & Pharmacies"
+    if any(x in dom for x in (".gov", ".gob.", ".edu", "nhs.uk", "who.int", "aeped.", "healthychildren.org", "mayoclinic.org", "kidshealth.org", "ocu.org", "which.co.uk", "oekotest.", "test.de", "60millions", "quechoisir.", "anses.", "unicef.")):
+        return "Medical, Gov & Lab Testing"
+    if any(k in u for k in ("mejor", "best", "comparativ", "ranking", "top-", "vs-", "vergleich", "test", "review", "analisis", "opiniones", "meilleur", "najlepsz", "cel-mai-bun")):
+        return "Ranked Lists & Comparisons"
+    return "Editorial & Parenting Blogs"
+
+
+URL_YEAR_RE = re.compile(r"/(20(?:1\d|2\d))(?:/|-)")
+
+
+def build_engine_source_dna(nb_df: pd.DataFrame, stale_cutoff_year: int = 2023) -> Dict[str, pd.DataFrame]:
+    """
+    Aleyda Solis / Kevin Indig / Ahrefs Engine-Specific Source DNA:
+    Different AI engines draw from completely different source ecosystems.
+    Also detects stale URLs (dated <= 2023) still actively cited by AI (Seer Interactive freshness rule).
+    """
+    if nb_df.empty:
+        return {"engine_dna": pd.DataFrame(), "content_mix": pd.DataFrame(), "stale_urls": pd.DataFrame()}
+
+    ctype_by_plat: Dict[str, Counter] = defaultdict(Counter)
+    dom_by_plat: Dict[str, Counter] = defaultdict(Counter)
+    stale_counter: Counter = Counter()
+    stale_meta: Dict[str, Dict[str, Any]] = {}
+
+    for _, r in nb_df.iterrows():
+        plat = str(r["AI Platform"])
+        topic = str(r["Topic"])
+        own_p = bool(r["own_present"])
+        urls = [u for u in str(r["cited_urls"]).split("|") if u]
+        for u in urls:
+            d = _decode_domain(u)
+            if not d or "vertexaisearch.cloud.google.com" in d:
+                continue
+            ct = _classify_url_content_type(u, d)
+            ctype_by_plat[plat][ct] += 1
+            dom_by_plat[plat][d] += 1
+
+            ym = URL_YEAR_RE.search(u)
+            if ym and int(ym.group(1)) <= stale_cutoff_year:
+                stale_counter[u] += 1
+                if u not in stale_meta:
+                    stale_meta[u] = {"Domain": d, "Year": int(ym.group(1)), "Topic": topic, "Platforms": set(), "Own_Present": 0}
+                stale_meta[u]["Platforms"].add(plat)
+                if own_p:
+                    stale_meta[u]["Own_Present"] += 1
+
+    # Build crisp Engine Source DNA table
+    dna_rows = []
+    for plat in sorted(dom_by_plat.keys()):
+        c_tot = sum(ctype_by_plat[plat].values())
+        if c_tot == 0:
+            continue
+        top_ct, top_ct_cnt = ctype_by_plat[plat].most_common(1)[0]
+        sec_ct_str = ""
+        if len(ctype_by_plat[plat]) > 1:
+            sc_n, sc_c = ctype_by_plat[plat].most_common(2)[1]
+            sec_ct_str = f"{sc_n} ({sc_c / c_tot * 100:.0f}%)"
+        top4 = ", ".join(f"{d} ({c})" for d, c in dom_by_plat[plat].most_common(4))
+        dna_rows.append({
+            "AI Platform": plat,
+            "Total Citations": c_tot,
+            "Primary Source Type": f"{top_ct} ({top_ct_cnt / c_tot * 100:.0f}%)",
+            "Secondary Source Type": sec_ct_str or "—",
+            "Top 4 Domains Driving This Engine": top4,
+        })
+
+    ct_df = pd.DataFrame(ctype_by_plat).T.fillna(0)
+    if not ct_df.empty:
+        ct_pct = ct_df.div(ct_df.sum(axis=1), axis=0).mul(100).round(1).reset_index().rename(columns={"index": "AI Platform"})
+    else:
+        ct_pct = pd.DataFrame()
+
+    stale_rows = []
+    for u, cnt in stale_counter.most_common(30):
+        m = stale_meta[u]
+        stale_rows.append({
+            "Year": m["Year"],
+            "Domain": m["Domain"],
+            "Times Cited": cnt,
+            "AI Platforms": ", ".join(sorted(m["Platforms"])),
+            "Topic": m["Topic"],
+            "Own Brand In Answer": f"{m['Own_Present']}/{cnt}",
+            "URL": u,
+        })
+
+    return {
+        "engine_dna": pd.DataFrame(dna_rows),
+        "content_mix": ct_pct,
+        "stale_urls": pd.DataFrame(stale_rows),
+    }
+
+
 def highlight_forensic_html(text: str, brand_config: Dict[str, Any], language: str = "en") -> str:
-    """Render clean HTML highlighting Own Brand (green), Rivals (amber), Recs (blue), Pushback/Caveats (red)."""
+    """Render clean, magazine-readable HTML (converts **bold**, ### headings, bullets) with subtle brand highlights."""
     if not text:
-        return "<em>(Empty response)</em>"
+        return '<div class="answer-reader"><em>(Empty response)</em></div>'
+
     lexicons = load_json_config("lexicons.json")
     lang_lex = lexicons.get(language, lexicons["en"])
     own_brand = brand_config["own_brand"]
     brand_pats = compile_brand_patterns(brand_config["brands_map"])
 
-    safe = html.escape(text)
-    safe = re.sub(
-        lang_lex["recommendation"],
-        lambda m: f'<span style="border-bottom:2px solid #2563EB;background:#EFF6FF;padding:0 2px;border-radius:3px;">{m.group(0)}</span>',
-        safe,
-        flags=re.IGNORECASE,
-    )
-    push_pat = lang_lex.get("skepticism", "") + "|" + lang_lex.get("caveat", "")
-    safe = re.sub(
-        push_pat.strip("|"),
-        lambda m: f'<span style="border-bottom:2px solid #E11D48;background:#FFF1F2;padding:0 2px;border-radius:3px;">{m.group(0)}</span>',
-        safe,
-        flags=re.IGNORECASE,
-    )
+    rec_re = re.compile(lang_lex["recommendation"], re.IGNORECASE)
+    push_pat = "|".join(x for x in [lang_lex.get("skepticism", ""), lang_lex.get("caveat", "")] if x)
+    push_re = re.compile(push_pat, re.IGNORECASE) if push_pat else None
 
-    for bname, bpat in brand_pats.items():
-        if bname == own_brand:
-            style = "background:#DCFCE7;color:#166534;font-weight:700;padding:1px 6px;border-radius:5px;"
-        else:
-            style = "background:#FEF3C7;color:#92400E;font-weight:600;padding:1px 6px;border-radius:5px;"
-        parts = re.split(r"(<[^>]+>)", safe)
-        for idx in range(0, len(parts), 2):
-            parts[idx] = bpat.sub(lambda m, st=style: f'<span style="{st}">{m.group(0)}</span>', parts[idx])
-        safe = "".join(parts)
+    def _decorate_inline(raw_line: str) -> str:
+        s = html.escape(raw_line)
+        # Convert Markdown **bold** and *italic* cleanly
+        s = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", s)
+        s = re.sub(r"(?<!\w)\*([^\*\n]+?)\*(?!\w)", r"<em>\1</em>", s)
 
-    safe = safe.replace("\n", "<br>")
-    return (
-        '<div style="font-size:0.89rem;line-height:1.68;max-height:460px;overflow-y:auto;'
-        'padding:16px 18px;border:1px solid #E2E8F0;border-radius:12px;background:#FFFFFF;color:#1E293B;">'
-        f"{safe}</div>"
-    )
+        # Subtle underlines for recommendation & pushback phrases (avoiding HTML tags)
+        def _sub_safe(txt: str, pat: re.Pattern, style: str) -> str:
+            parts = re.split(r"(<[^>]+>)", txt)
+            for idx in range(0, len(parts), 2):
+                parts[idx] = pat.sub(lambda m: f'<span style="{style}">{m.group(0)}</span>', parts[idx])
+            return "".join(parts)
+
+        s = _sub_safe(s, rec_re, "border-bottom:2px solid #2563EB;background:#EFF6FF;padding:0 2px;border-radius:3px;")
+        if push_re is not None:
+            s = _sub_safe(s, push_re, "border-bottom:2px solid #E11D48;background:#FFF1F2;padding:0 2px;border-radius:3px;")
+
+        for bname, bpat in brand_pats.items():
+            if bname == own_brand:
+                st = "background:#DCFCE7;color:#166534;font-weight:700;padding:1px 6px;border-radius:5px;"
+            else:
+                st = "background:#FEF3C7;color:#92400E;font-weight:600;padding:1px 6px;border-radius:5px;"
+            s = _sub_safe(s, bpat, st)
+        return s
+
+    lines = text.splitlines()
+    html_blocks: List[str] = []
+    in_ul = False
+
+    for line in lines:
+        stripped = line.strip()
+        if not stripped:
+            if in_ul:
+                html_blocks.append("</ul>")
+                in_ul = False
+            continue
+        # Markdown heading
+        m_h = re.match(r"^#{1,4}\s+(.+)$", stripped)
+        if m_h:
+            if in_ul:
+                html_blocks.append("</ul>")
+                in_ul = False
+            html_blocks.append(f'<div class="ar-h">{_decorate_inline(m_h.group(1))}</div>')
+            continue
+        # Bullet line
+        m_b = re.match(r"^[\*\-•]\s+(.+)$", stripped)
+        if m_b:
+            if not in_ul:
+                html_blocks.append('<ul class="ar-ul">')
+                in_ul = True
+            html_blocks.append(f'<li>{_decorate_inline(m_b.group(1))}</li>')
+            continue
+        if in_ul:
+            html_blocks.append("</ul>")
+            in_ul = False
+        html_blocks.append(f'<p class="ar-p">{_decorate_inline(stripped)}</p>')
+
+    if in_ul:
+        html_blocks.append("</ul>")
+
+    return f'<div class="answer-reader">{"".join(html_blocks)}</div>'
