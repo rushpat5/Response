@@ -1,23 +1,16 @@
-# Nexus GEO Narrative & LLM Behavior Analyzer
+# AI Brand Visibility & Story Report (Client-Friendly Edition)
 
-A 100% free, region-agnostic Streamlit application for analyzing Nexus raw AI response exports across **UK, ES, FR, DE, PL, and RO**.
+A clean, plain-English Streamlit dashboard built for non-technical clients and GEO/SEO teams across **UK, ES, FR, DE, PL, and RO**.
 
-## Key Capabilities
-1. **Pre-Flight Coverage & Data Health Audit:** Catches literal `"No Response"` failures, technical error strings, duplicate prompts, near-duplicate Topic typos, prompt-set churn across runs, and underlying LLM model upgrades *before* calculating any KPI.
-2. **Free-Flow Brand Discovery (Zero Hardcoded Competitor Lists):** Automatically scans whichever regional export you upload to surface brands mentioned by AI, merges case/accent/sub-line variants, and lets you verify or adjust brands in a 10-second interactive table (with Save/Load JSON support).
-3. **What AI Says (Brand vs. Competitor Framing):** Strips `---References---` footers and inline URLs first, then maps brand-mentioning sentences across 10 multilingual baby-care pillars (*Absorption & Leaks, Softness/Fit, Sensitive Skin, Eco/Clean Ingredients, Value, Premium Price, Safety Caution, Endorsement, Overnight, Sustainability*), side-by-side Brand Persona comparisons, TF-IDF distinctive phrases, and product sub-line tracking.
-4. **How AI Answers (Response Archetypes & Platform Behavior):** Classifies every row into 6 behavioral archetypes (*Brand-Agnostic Educational, Own-Brand Exclusive, Single Competitor Pick, Ranked Shortlist, Hedged Comparison, General Multi-Brand*) plus word count, tables, headings, hedging, and verdict rates.
-5. **How LLMs Change (Run A vs. Run B L4L Drift):** Strict Like-for-Like comparison on overlapping prompts, Model Switch alerts, and a **Side-by-Side Before vs. After Prompt Diff Viewer** with color-coded highlights.
-6. **Scorecard, Co-Mentions, Citations & QBR Excel Pack:** Nexus RAG KPI Scorecard, Competitor Co-Mention & Before/After matrix, B.com vs. Sister Brand vs. 3PP Citation Intelligence (with Narrative-to-Source Caution Linker), and a 1-click multi-sheet QBR `.xlsx` export.
+## 5 Simple Tabs
+1. **What's Happening:** Plain-English executive summary, 4 traffic-light scorecards, visibility by AI platform & topic, and automatic fair apples-to-apples run comparison.
+2. **Why It's Happening:** How AI describes your brand, top praises vs. concerns, which websites shape AI's opinion, and real highlighted AI answers.
+3. **Competitors:** Mentioned vs. Actually Recommended chart, what each competitor is "known for" in AI, who steals #1 on generic questions, and side-by-side matchups.
+4. **Surprises & Opportunities:** Auto-generated insight cards (No-Brand gap, Global Brand Spillover, Silent AI model updates, AI platform quirks, Before/After answer spotlight, quick-win 3rd-party PR targets, and product range visibility).
+5. **Data Health, Brands & Export:** 1-click Client QBR Excel pack, automatic data health check, auto-discovered brand list editor, quote search, and optional BYOK AI slide writer.
 
-## Deploy to GitHub + Streamlit Community Cloud (Free)
-1. Unzip this folder and push all files to a GitHub repository (private repos work on Streamlit Community Cloud's free tier for 1 private app).
-2. Go to [share.streamlit.io](https://share.streamlit.io/), click **Create app**, select your GitHub repo, set **Main file path** to `app.py`, and click **Deploy**.
-3. Under **Advanced settings**, choose Python `3.12`.
-4. No API keys or secrets are required to run the full tool.
-
-## Run Locally
-```bash
-pip install -r requirements.txt
-streamlit run app.py
-```
+## How to Replace Your Existing Files on GitHub
+1. Unzip `nexus-geo-client-edition.zip`.
+2. Open the extracted `nexus-geo-client-edition` folder.
+3. Select all files and folders inside it (`app.py`, `requirements.txt`, `README.md`, `config`, `core`, `ui`) and drag-and-drop them into your GitHub repository via **Add file -> Upload files**, then click **Commit changes**.
+4. Streamlit Community Cloud will automatically redeploy in ~1 minute.

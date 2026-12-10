@@ -102,7 +102,7 @@ def analyze_citations(
                 "Topic": topic,
                 "Branded / Non-Branded": bnb,
                 "Own Present": own_pres,
-                "Own Cautioned": own_stance == "Cautioned / Critiqued",
+                "Own Cautioned": own_stance in ("Cautious / Concerns Raised", "Cautioned / Critiqued"),
             })
 
     cit_df = pd.DataFrame(citation_records)

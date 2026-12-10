@@ -1,1 +1,1 @@
-"""Streamlit UI tab modules."""
+"""Client-friendly Streamlit UI components."""

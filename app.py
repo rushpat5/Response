@@ -1,15 +1,15 @@
-"""Nexus GEO Narrative & LLM Behavior Analyzer — Main Streamlit Application."""
+"""Nexus GEO Client Report — Simple, Plain-English Executive Edition (UK, ES, FR, DE, PL, RO)."""
 from __future__ import annotations
 
-import hashlib
+import json
 from typing import Any, Dict, List, Tuple
 
 import pandas as pd
 import streamlit as st
 
-from core.analyzer import analyze_corpus, compute_rag_kpis
+from core.analyzer import analyze_corpus, compute_executive_kpis
 from core.citations import analyze_citations
-from core.coverage import apply_hygiene_and_topic_fixes, apply_like_for_like, compute_coverage_audit
+from core.coverage import apply_hygiene_and_topic_fixes, compute_coverage_audit
 from core.discovery import discover_brands_freeflow, parse_brand_table_to_config
 from core.loader import (
     detect_region_code,
@@ -18,166 +18,119 @@ from core.loader import (
     prepare_dataset,
     read_uploaded_files,
 )
-from ui.tab_behavior import render_behavior_tab
-from ui.tab_coverage import render_coverage_tab
-from ui.tab_drift import render_drift_tab
-from ui.tab_evidence import render_evidence_tab
-from ui.tab_narrative import render_narrative_tab
-from ui.tab_scorecard import render_scorecard_tab
+from core.narrative import build_brand_narrative_matrix, compute_run_comparison
+from ui.styles import inject_executive_css
+from ui.tab_competitors import render_competitors_tab
+from ui.tab_happening import render_happening_tab
+from ui.tab_setup import render_brand_reviewer_section, render_setup_rest
+from ui.tab_surprises import render_surprises_tab
+from ui.tab_why import render_why_tab
 
 st.set_page_config(
-    page_title="Nexus GEO Narrative & Behavior Analyzer",
-    page_icon="🔍",
+    page_title="AI Brand Visibility Report",
+    page_icon="📊",
     layout="wide",
     initial_sidebar_state="expanded",
 )
 
 
 @st.cache_data(show_spinner=False)
-def _cached_read_files(file_blobs: Tuple[Tuple[str, bytes], ...]) -> Tuple[pd.DataFrame, List[str]]:
-    class _MemFile:
-        def __init__(self, name: str, data: bytes):
-            self.name = name
-            self._data = data
+def _read_files(file_blobs: Tuple[Tuple[str, bytes], ...]) -> pd.DataFrame:
+    class _Mem:
+        def __init__(self, n: str, b: bytes):
+            self.name = n
+            self._b = b
 
         def getvalue(self) -> bytes:
-            return self._data
+            return self._b
 
-    objs = [_MemFile(n, b) for n, b in file_blobs]
-    return read_uploaded_files(objs)
-
-
-@st.cache_data(show_spinner=False)
-def _cached_prepare_and_audit(
-    raw_df: pd.DataFrame,
-    col_map_json: str,
-    language: str,
-) -> Tuple[pd.DataFrame, Dict[str, Any]]:
-    import json
-    col_map = json.loads(col_map_json)
-    prepared = prepare_dataset(raw_df, col_map=col_map, language=language)
-    audit = compute_coverage_audit(prepared)
-    return prepared, audit
+    df, _ = read_uploaded_files([_Mem(n, b) for n, b in file_blobs])
+    return df
 
 
 @st.cache_data(show_spinner=False)
-def _cached_discover_brands(
-    clean_df: pd.DataFrame,
-    primary_brand: str,
-    primary_aliases: Tuple[str, ...],
-    sister_brands: Tuple[str, ...],
-    language: str,
-) -> pd.DataFrame:
-    return discover_brands_freeflow(
-        clean_df,
-        primary_brand=primary_brand,
-        primary_aliases=list(primary_aliases),
-        sister_brands=list(sister_brands),
-        language=language,
-    )
+def _prepare_and_audit(raw_df: pd.DataFrame, col_map_json: str, language: str) -> Tuple[pd.DataFrame, Dict[str, Any]]:
+    prepared = prepare_dataset(raw_df, col_map=json.loads(col_map_json), language=language)
+    return prepared, compute_coverage_audit(prepared)
 
 
 @st.cache_data(show_spinner=False)
-def _cached_analyze(
-    clean_df: pd.DataFrame,
-    brand_config_json: str,
-    language: str,
-) -> Tuple[pd.DataFrame, Dict[str, Any]]:
-    import json
-    brand_config = json.loads(brand_config_json)
-    return analyze_corpus(clean_df, brand_config=brand_config, language=language)
+def _discover(clean_df: pd.DataFrame, primary: str, aliases: Tuple[str, ...], sisters: Tuple[str, ...], language: str) -> pd.DataFrame:
+    return discover_brands_freeflow(clean_df, primary, list(aliases), list(sisters), language=language)
 
 
 @st.cache_data(show_spinner=False)
-def _cached_citations(
-    analyzed_df: pd.DataFrame,
-    bcom_domains: Tuple[str, ...],
-    sister_domains: Tuple[str, ...],
-    competitor_names: Tuple[str, ...],
-) -> Dict[str, Any]:
-    return analyze_citations(
-        analyzed_df,
-        bcom_domains=list(bcom_domains),
-        sister_domains=list(sister_domains),
-        competitor_names=list(competitor_names),
-    )
+def _analyze(clean_df: pd.DataFrame, bcfg_json: str, language: str) -> Tuple[pd.DataFrame, Dict[str, Any]]:
+    return analyze_corpus(clean_df, brand_config=json.loads(bcfg_json), language=language)
+
+
+@st.cache_data(show_spinner=False)
+def _citations(df: pd.DataFrame, bcom: Tuple[str, ...], sister: Tuple[str, ...], comps: Tuple[str, ...]) -> Dict[str, Any]:
+    return analyze_citations(df, list(bcom), list(sister), list(comps))
 
 
 def main() -> None:
-    import json
-
+    inject_executive_css()
     regions_cfg = load_json_config("regions.json")
 
-    st.title("Nexus GEO Narrative & LLM Behavior Analyzer")
-    st.caption(
-        "Region-agnostic GEO analysis for UK, ES, FR, DE, PL & RO — built around Coverage Audits, "
-        "Free-Flow Brand Discovery, Brand vs. Competitor Framing, Response Archetypes, and L4L LLM Drift."
-    )
+    st.title("AI Brand Visibility & Story Report")
+    st.caption("Plain-English insights into how ChatGPT, Gemini, Perplexity, Claude & Google AI talk about your brand vs. competitors.")
 
+    # --- MINIMAL, NON-INTIMIDATING SIDEBAR ---
     with st.sidebar:
-        st.header("1. Upload Nexus Raw Exports")
-        uploaded_files = st.file_uploader(
-            "Upload 1 or more Nexus raw exports (.xlsx or .csv)",
+        st.header("Upload Data")
+        uploaded = st.file_uploader(
+            "Drop your Nexus Excel or CSV file(s) here",
             type=["xlsx", "xls", "csv"],
             accept_multiple_files=True,
         )
 
-    if not uploaded_files:
-        st.info(
-            "Upload a Nexus raw responses export (.xlsx or .csv) from the sidebar to begin. "
-            "Works automatically across **UK, ES, FR, DE, PL, and RO**—no pre-defined competitor lists needed."
-        )
-        col_i1, col_i2, col_i3 = st.columns(3)
-        col_i1.markdown(
-            "**1. Coverage First**  \nCatches `'No Response'` failures, duplicate prompts, "
-            "Topic typos, prompt-set churn, and underlying Model upgrades before any chart runs."
-        )
-        col_i2.markdown(
-            "**2. Free-Flow Narrative Analysis**  \nAuto-discovers brands directly from your responses, "
-            "then shows *what* LLMs say about your brand vs. competitors across 10 baby-care pillars."
-        )
-        col_i3.markdown(
-            "**3. LLM Behavior & L4L Drift**  \nTracks response archetypes, hedging, formatting shifts, "
-            "and side-by-side Before vs. After prompt diffs strictly on overlapping prompts."
-        )
+    if not uploaded:
+        st.info("Upload a Nexus raw responses export (.xlsx or .csv) on the left to generate your client report.")
+        c1, c2, c3, c4 = st.columns(4)
+        c1.markdown("**1. What's Happening**  \nPlain-English summary, simple traffic-light scores, and fair month-over-month trends.")
+        c2.markdown("**2. Why It's Happening**  \nHow AI frames your brand, top praises vs. concerns, and the websites driving AI's opinion.")
+        c3.markdown("**3. Competitors**  \nWho AI recommends instead of you and what each rival is known for.")
+        c4.markdown("**4. Surprises & Wins**  \nHidden blind spots, AI platform quirks, Before/After diffs, and quick-win PR targets.")
         return
 
-    file_blobs = tuple((f.name, f.getvalue()) for f in uploaded_files)
-    with st.spinner("Reading uploaded Nexus file(s)..."):
-        raw_df, source_names = _cached_read_files(file_blobs)
+    with st.spinner("Reading your Nexus file(s)..."):
+        raw_df = _read_files(tuple((f.name, f.getvalue()) for f in uploaded))
 
     if raw_df.empty:
-        st.error("Uploaded file(s) contained no rows.")
+        st.error("The uploaded file appears to be empty.")
         return
 
     guessed_map = guess_column_mapping(list(raw_df.columns))
     detected_region = detect_region_code(raw_df, guessed_map.get("Country"))
 
     with st.sidebar:
-        st.header("2. Market & Schema Settings")
+        st.header("Report Focus")
         region_keys = list(regions_cfg.keys())
-        default_reg_idx = region_keys.index(detected_region) if detected_region in region_keys else 0
         region_code = st.selectbox(
-            "Detected Market (auto-switches language & primary brand)",
+            "Market",
             region_keys,
-            index=default_reg_idx,
+            index=region_keys.index(detected_region) if detected_region in region_keys else 0,
             format_func=lambda k: regions_cfg[k]["name"],
         )
         reg = regions_cfg[region_code]
         language = reg["language"]
 
-        primary_brand_input = st.text_input("Primary Brand Name", value=reg["primary_brand"])
-        bcom_input = st.text_input("B.com Domain(s) (comma-separated)", value=", ".join(reg["bcom_domains"]))
-        bcom_domains = tuple(d.strip() for d in bcom_input.split(",") if d.strip())
-        sister_domains = tuple(reg.get("sister_domains", []))
-        merge_sister = st.toggle(
-            f"Merge Sister/Global Brand ({', '.join(reg.get('sister_brands', []))}) into {primary_brand_input}",
-            value=False,
-            help="OFF keeps global brand leakage (e.g. Pampers in Spain) visible separately.",
-        )
+        # Advanced agency settings tucked neatly out of sight for non-tech clients
+        with st.expander("Agency Settings (Optional)"):
+            primary_brand_in = st.text_input("Brand Name", value=reg["primary_brand"])
+            bcom_in = st.text_input("Brand Website(s)", value=", ".join(reg["bcom_domains"]))
+            bcom_domains = tuple(d.strip() for d in bcom_in.split(",") if d.strip())
+            sister_domains = tuple(reg.get("sister_domains", []))
+            merge_sister = st.toggle(
+                f"Combine Global Brand ({', '.join(reg.get('sister_brands', []))}) with {primary_brand_in}",
+                value=False,
+            )
+            exclude_errors = st.toggle("Ignore Blank / 'No Response' Rows", value=True)
+            deduplicate = st.toggle("Remove Duplicate Rows", value=True)
+            merge_typos = st.toggle("Fix Minor Topic Typos", value=True)
 
-        # Optional column mapping override
-        with st.expander("Column Mapping (Auto-Detected)"):
+            st.caption("Column Auto-Mapping")
             all_cols = ["(None)"] + [c for c in raw_df.columns if c != "_source_file"]
             col_map: Dict[str, Any] = {}
             for canon in [
@@ -185,31 +138,17 @@ def main() -> None:
                 "Branded / Non-Branded", "AI Platform", "Model",
                 "Prompt", "LLM Response", "Prompt (English)", "Prompt ID", "Citations",
             ]:
-                guess = guessed_map.get(canon)
-                idx = all_cols.index(guess) if guess in all_cols else 0
-                chosen = st.selectbox(canon, all_cols, index=idx, key=f"map_{canon}")
-                col_map[canon] = None if chosen == "(None)" else chosen
+                g = guessed_map.get(canon)
+                idx = all_cols.index(g) if g in all_cols else 0
+                ch = st.selectbox(canon, all_cols, index=idx, key=f"m_{canon}")
+                col_map[canon] = None if ch == "(None)" else ch
 
-        st.header("3. Data Hygiene & Like-for-Like")
-        exclude_errors = st.toggle("Exclude 'No Response' & Error Rows", value=True)
-        deduplicate = st.toggle("Deduplicate (Date + Platform + Prompt)", value=True)
-        merge_typos = st.toggle("Auto-Merge Near-Duplicate Topic Typos", value=True)
-        strict_l4l = st.toggle(
-            "Like-for-Like (L4L) Switch",
-            value=True,
-            help="When multiple Run Dates are selected, restrict all KPIs & charts strictly to overlapping Prompt x Platform pairs.",
-        )
-
-    if not col_map.get("LLM Response") or not col_map.get("Prompt"):
-        st.error("Please map both **Prompt** and **LLM Response** columns in the sidebar Column Mapping expander.")
+    if not col_map.get("Prompt") or not col_map.get("LLM Response"):
+        st.error("Could not find the Prompt or LLM Response columns. Open 'Agency Settings' on the left to map them.")
         return
 
-    with st.spinner("Running pre-flight coverage & data health audit..."):
-        prepared_df, audit = _cached_prepare_and_audit(
-            raw_df,
-            col_map_json=json.dumps(col_map, sort_keys=True),
-            language=language,
-        )
+    with st.spinner("Checking data quality & preparing report..."):
+        prepared_df, audit = _prepare_and_audit(raw_df, json.dumps(col_map, sort_keys=True), language)
 
     clean_df = apply_hygiene_and_topic_fixes(
         prepared_df,
@@ -218,186 +157,169 @@ def main() -> None:
         merge_topic_typos=merge_typos,
         topic_typos_df=audit["topic_typos"],
     )
-
     if clean_df.empty:
-        st.error("No valid rows remain after hygiene filtering.")
+        st.error("No valid answers remain after removing empty/error rows.")
         return
 
-    # Pass 1: Free-Flow Brand Discovery
-    with st.spinner("Discovering brands directly from responses..."):
-        prim_aliases = tuple(dict.fromkeys([primary_brand_input] + reg.get("primary_aliases", [])))
-        discovered_df = _cached_discover_brands(
+    with st.spinner("Discovering brands mentioned in AI answers..."):
+        prim_aliases = tuple(dict.fromkeys([primary_brand_in] + reg.get("primary_aliases", [])))
+        discovered_df = _discover(
             clean_df,
-            primary_brand=primary_brand_input,
-            primary_aliases=prim_aliases,
-            sister_brands=tuple(reg.get("sister_brands", [])),
+            primary=primary_brand_in,
+            aliases=prim_aliases,
+            sisters=tuple(reg.get("sister_brands", [])),
             language=language,
         )
 
-    # Sidebar Slice Filters
+    # Simple Client-Friendly Filters in Sidebar
+    all_dates = sorted(clean_df["Date_str"].unique().tolist())
     with st.sidebar:
-        st.header("4. Analysis Slice Filters")
-        all_dates = sorted(clean_df["Date_str"].unique().tolist())
-        # Default to latest run for clean single-run view, or all if <=2 runs
-        default_dates = [all_dates[-1]] if len(all_dates) > 2 else all_dates
-        sel_dates = st.multiselect(
-            "Run Date(s) for Main Tabs (Drift Tab picks its own Run A vs B)",
+        selected_run = st.selectbox(
+            "Report Date (Snapshot)",
             all_dates,
-            default=default_dates,
+            index=len(all_dates) - 1,
+            help="Shows KPIs for this date. If your file has multiple dates, we also compare it automatically against an earlier date below.",
         )
-        if not sel_dates:
-            sel_dates = all_dates
 
-        all_plats = sorted(clean_df["AI Platform"].unique().tolist())
-        sel_plats = st.multiselect("AI Platform(s)", all_plats, default=all_plats)
+        compare_run = None
+        fair_l4l = True
+        if len(all_dates) >= 2:
+            prev_options = [d for d in all_dates if d != selected_run]
+            default_prev = prev_options[-1]
+            compare_run = st.selectbox("Compare Against Earlier Date", prev_options, index=prev_options.index(default_prev))
+            fair_l4l = st.toggle(
+                "Fair Apples-to-Apples Comparison",
+                value=True,
+                help="Only compares questions that were asked in BOTH runs so added/removed questions never skew the trend.",
+            )
 
-        all_topics = sorted(clean_df["Topic"].unique().tolist())
-        sel_topics = st.multiselect("Topic(s)", all_topics, default=all_topics)
+        q_type = st.radio(
+            "Question Type",
+            ["All Questions", "Generic Shopping (Non-Branded)", "Branded Only"],
+            index=0,
+        )
 
-        all_bnb = sorted(clean_df["Branded / Non-Branded"].unique().tolist())
-        sel_bnb = st.multiselect("Branded / Non-Branded", all_bnb, default=all_bnb)
+        topic_opts = ["All Topics"] + sorted(clean_df["Topic"].unique().tolist())
+        sel_topic = st.selectbox("Topic", topic_opts, index=0)
 
-        all_intents = sorted(clean_df["Search Intent"].unique().tolist())
-        sel_intents = st.multiselect("Search Intent", all_intents, default=all_intents)
+        plat_opts = ["All AI Platforms"] + sorted(clean_df["AI Platform"].unique().tolist())
+        sel_plat = st.selectbox("AI Platform", plat_opts, index=0)
 
-    # Tabs (Coverage + Free-Flow Brand Editor first so edits immediately feed all analytics tabs)
+    # 5 Clean, Plain-English Tabs
     tabs = st.tabs([
-        "1. Coverage & Brand Discovery",
-        "2. What AI Says (Narrative)",
-        "3. How AI Answers (Behavior)",
-        "4. How LLMs Change (Drift L4L)",
-        "5. Scorecard, Co-Mentions & Citations",
-        "6. Evidence Inspector & QBR Export",
+        "📊 1. What's Happening",
+        "💬 2. Why It's Happening",
+        "🥊 3. Competitors",
+        "💡 4. Surprises & Opportunities",
+        "🛠️ 5. Data Health, Brands & Export",
     ])
 
-    with tabs[0]:
-        verified_brands_df = render_coverage_tab(
-            audit=audit,
-            discovered_brands_df=discovered_df,
-            region_code=region_code,
-        )
+    # Render Brand Reviewer inside Tab 5 first so any user edits immediately feed Tabs 1-4
+    with tabs[4]:
+        verified_brands_df = render_brand_reviewer_section(discovered_df, region_code)
 
     brand_config = parse_brand_table_to_config(verified_brands_df, merge_sister_into_own=merge_sister)
+    bcfg_json = json.dumps(brand_config, sort_keys=True)
 
-    # Full-corpus deterministic analysis using verified free-flow brand set
-    with st.spinner("Analyzing narratives, positions, stances & response archetypes across corpus..."):
-        analyzed_full_df, _ = _cached_analyze(
-            clean_df,
-            brand_config_json=json.dumps(brand_config, sort_keys=True),
-            language=language,
-        )
+    with st.spinner("Analyzing AI answers and building your story..."):
+        analyzed_full, _ = _analyze(clean_df, bcfg_json, language)
 
-    # Apply sidebar filters to produce filtered_df
-    slice_mask = (
-        analyzed_full_df["Date_str"].isin(sel_dates)
-        & analyzed_full_df["AI Platform"].isin(sel_plats)
-        & analyzed_full_df["Topic"].isin(sel_topics)
-        & analyzed_full_df["Branded / Non-Branded"].isin(sel_bnb)
-        & analyzed_full_df["Search Intent"].isin(sel_intents)
-    )
-    filtered_df = analyzed_full_df[slice_mask].copy()
+    # Apply simple client filters
+    base_mask = pd.Series(True, index=analyzed_full.index)
+    if q_type == "Generic Shopping (Non-Branded)":
+        base_mask &= analyzed_full["Branded / Non-Branded"] == "Non-Branded"
+    elif q_type == "Branded Only":
+        base_mask &= analyzed_full["Branded / Non-Branded"] == "Branded"
+    if sel_topic != "All Topics":
+        base_mask &= analyzed_full["Topic"] == sel_topic
+    if sel_plat != "All AI Platforms":
+        base_mask &= analyzed_full["AI Platform"] == sel_plat
 
-    # Apply global L4L switch if multiple dates are selected in sidebar
-    l4l_banner_meta = None
-    if len(sel_dates) > 1 and strict_l4l:
-        filtered_df, l4l_banner_meta = apply_like_for_like(filtered_df, sel_dates, strict_platform_match=True)
+    filtered_all_dates = analyzed_full[base_mask].copy()
+    snapshot_df = filtered_all_dates[filtered_all_dates["Date_str"] == selected_run].copy()
 
-    # Recompute slice-specific benchmark, co-mentions, citations, and RAG KPIs on filtered_df
-    if not filtered_df.empty:
-        _, slice_summary = _cached_analyze(
-            filtered_df,
-            brand_config_json=json.dumps(brand_config, sort_keys=True),
-            language=language,
-        )
-        brand_benchmark = slice_summary["brand_benchmark"]
-        comention_df = slice_summary["comention_df"]
+    # Compute snapshot metrics, citations, narrative matrix, and run comparison
+    if not snapshot_df.empty:
+        _, snap_summary = _analyze(snapshot_df, bcfg_json, language)
+        brand_benchmark = snap_summary["brand_benchmark"]
+        comention_df = snap_summary["comention_df"]
 
-        competitors_tuple = tuple(
-            b for b, r in brand_config["role_map"].items() if r == "Competitor"
-        )
-        citations_res = _cached_citations(
-            filtered_df,
-            bcom_domains=bcom_domains,
-            sister_domains=sister_domains,
-            competitor_names=competitors_tuple,
-        )
-        rag_kpis = compute_rag_kpis(filtered_df, citation_sov_pct=citations_res["bcom_sov_pct"])
+        comps_tuple = tuple(b for b, r in brand_config["role_map"].items() if r == "Competitor")
+        citations_res = _citations(snapshot_df, bcom_domains, sister_domains, comps_tuple)
+        kpis = compute_executive_kpis(snapshot_df, citation_sov_pct=citations_res["bcom_sov_pct"])
+
+        # For competitor narrative framing, prefer Non-Branded if available inside snapshot
+        nb_snap = snapshot_df[snapshot_df["Branded / Non-Branded"] == "Non-Branded"]
+        narr_input = nb_snap if len(nb_snap) >= 10 else snapshot_df
+        mat_df, brand_sentences = build_brand_narrative_matrix(narr_input, brand_config, language=language, top_n_brands=10)
     else:
-        brand_benchmark = pd.DataFrame()
-        comention_df = pd.DataFrame()
-        citations_res = {
-            "total_citations": 0, "bcom_sov_pct": 0.0, "sister_sov_pct": 0.0,
-            "bucket_summary": pd.DataFrame(), "domain_summary": pd.DataFrame(),
-            "third_party_opportunities": pd.DataFrame(), "caution_sources": pd.DataFrame(),
-        }
-        rag_kpis = {}
+        brand_benchmark, comention_df, mat_df = pd.DataFrame(), pd.DataFrame(), pd.DataFrame()
+        brand_sentences = {}
+        citations_res = {"total_citations": 0, "bcom_sov_pct": 0.0, "sister_sov_pct": 0.0, "domain_summary": pd.DataFrame(), "third_party_opportunities": pd.DataFrame(), "caution_sources": pd.DataFrame()}
+        kpis = {}
 
-    if l4l_banner_meta and l4l_banner_meta["enabled"]:
-        st.info(
-            f"**Global Like-for-Like Active across {len(sel_dates)} dates:** "
-            f"{l4l_banner_meta['common_prompts']:,} common prompts ({l4l_banner_meta['l4l_rows']:,} matched rows; "
-            f"{l4l_banner_meta['dropped_rows']:,} non-overlapping rows excluded)."
-        )
-    elif len(sel_dates) > 1 and not strict_l4l:
-        st.warning(
-            f"Multiple run dates selected ({', '.join(sel_dates)}) with **Like-for-Like OFF**. "
-            "Prompt-set changes between runs may skew headline numbers."
+    run_comp = None
+    if compare_run and compare_run != selected_run and not filtered_all_dates.empty:
+        da, db = (compare_run, selected_run) if compare_run < selected_run else (selected_run, compare_run)
+        run_comp = compute_run_comparison(filtered_all_dates, date_a=da, date_b=db, fair_l4l=fair_l4l)
+
+    with tabs[0]:
+        plat_df, topic_df = render_happening_tab(
+            filtered_df=snapshot_df,
+            kpis=kpis,
+            own_brand=brand_config["own_brand"],
+            run_comp=run_comp,
+            fair_l4l=fair_l4l,
         )
 
     with tabs[1]:
-        narrative_matrix = render_narrative_tab(
-            filtered_df=filtered_df,
+        render_why_tab(
+            filtered_df=snapshot_df,
             brand_config=brand_config,
-            brand_benchmark=brand_benchmark,
+            mat_df=mat_df,
+            citations_res=citations_res,
             language=language,
-            sub_lines=reg.get("sub_lines", []),
         )
 
     with tabs[2]:
-        archetype_export = render_behavior_tab(
-            filtered_df=filtered_df,
-            own_brand=brand_config["own_brand"],
+        lanes_df = render_competitors_tab(
+            filtered_df=snapshot_df,
+            brand_config=brand_config,
+            brand_benchmark=brand_benchmark,
+            comention_df=comention_df,
+            mat_df=mat_df,
+            brand_sentences=brand_sentences,
+            language=language,
         )
 
-    # For Drift tab, apply Platform / Topic / Intent filters across ALL dates so user can compare any Run A vs Run B
-    drift_base = analyzed_full_df[
-        analyzed_full_df["AI Platform"].isin(sel_plats)
-        & analyzed_full_df["Topic"].isin(sel_topics)
-        & analyzed_full_df["Search Intent"].isin(sel_intents)
-    ].copy()
-
     with tabs[3]:
-        drift_res = render_drift_tab(
-            base_df=drift_base,
+        render_surprises_tab(
+            filtered_df=snapshot_df,
             brand_config=brand_config,
+            sister_brands=reg.get("sister_brands", []),
+            sub_lines=reg.get("sub_lines", []),
+            audit=audit,
+            citations_res=citations_res,
+            run_comp=run_comp,
             language=language,
-            strict_l4l=strict_l4l,
         )
 
     with tabs[4]:
-        render_scorecard_tab(
-            filtered_df=filtered_df,
-            rag_kpis=rag_kpis,
-            brand_benchmark=brand_benchmark,
-            comention_df=comention_df,
-            citations_res=citations_res,
-            own_brand=brand_config["own_brand"],
-        )
-
-    with tabs[5]:
-        render_evidence_tab(
-            filtered_df=filtered_df,
+        st.divider()
+        render_setup_rest(
+            filtered_df=snapshot_df,
             brand_config=brand_config,
             language=language,
             region_code=region_code,
-            coverage_audit=audit,
-            rag_kpis=rag_kpis,
+            audit=audit,
+            kpis=kpis,
+            plat_df=plat_df,
+            topic_df=topic_df,
+            lanes_df=lanes_df,
             brand_benchmark=brand_benchmark,
-            narrative_matrix=narrative_matrix,
-            archetype_df=archetype_export,
             comention_df=comention_df,
             citations_res=citations_res,
-            drift_res=drift_res,
+            run_comp=run_comp,
         )
 
 

@@ -34,7 +34,6 @@
       "Ninjamas",
       "Splashers",
       "Aqua Pure",
-      "Fresh Clean",
       "Sensitive"
     ]
   },
@@ -75,8 +74,7 @@
       "Cuidado Total",
       "Básico",
       "Kandoo",
-      "Harmonie",
-      "Baby-Dry"
+      "Harmonie"
     ]
   },
   "FR": {
@@ -113,8 +111,7 @@
       "Ninjamas",
       "Splashers",
       "New Baby",
-      "Sensitive",
-      "Fresh Clean"
+      "Sensitive"
     ]
   },
   "DE": {
@@ -151,7 +148,6 @@
       "Splashers",
       "Aqua Pure",
       "Sensitive",
-      "Fresh Clean",
       "New Baby",
       "Pure"
     ]
@@ -188,7 +184,6 @@
       "Splashers",
       "Aqua Pure",
       "Sensitive",
-      "Fresh Clean",
       "New Baby",
       "Pure"
     ]
@@ -226,13 +221,12 @@
       "Splashers",
       "Aqua Pure",
       "Sensitive",
-      "Fresh Clean",
       "New Baby",
       "Pure"
     ]
   },
   "OTHER": {
-    "name": "Custom / Other Market",
+    "name": "Other / Custom Market",
     "language": "en",
     "primary_brand": "Pampers",
     "primary_aliases": [
