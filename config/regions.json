@@ -1,0 +1,261 @@
+{
+  "UK": {
+    "name": "United Kingdom (UK)",
+    "language": "en",
+    "primary_brand": "Pampers",
+    "primary_aliases": [
+      "Pampers",
+      "Pampers UK"
+    ],
+    "sister_brands": [
+      "Dodot"
+    ],
+    "bcom_domains": [
+      "pampers.co.uk"
+    ],
+    "sister_domains": [
+      "pampers.com",
+      "pampers.fr",
+      "pampers.de",
+      "pampers.pl",
+      "pampers.ro",
+      "pamperslatam.com",
+      "dodot.es"
+    ],
+    "sub_lines": [
+      "Baby-Dry",
+      "Harmonie",
+      "Pure",
+      "Swaddlers",
+      "Cruisers",
+      "Active Fit",
+      "Premium Protection",
+      "New Baby",
+      "Ninjamas",
+      "Splashers",
+      "Aqua Pure",
+      "Fresh Clean",
+      "Sensitive"
+    ]
+  },
+  "ES": {
+    "name": "Spain (ES)",
+    "language": "es",
+    "primary_brand": "Dodot",
+    "primary_aliases": [
+      "Dodot",
+      "Dodot España"
+    ],
+    "sister_brands": [
+      "Pampers"
+    ],
+    "bcom_domains": [
+      "dodot.es"
+    ],
+    "sister_domains": [
+      "pampers.com",
+      "pamperslatam.com",
+      "pampers.co.uk",
+      "pampers.fr",
+      "pampers.de",
+      "pampers.pl",
+      "pampers.ro",
+      "dodot.pt"
+    ],
+    "sub_lines": [
+      "Sensitive",
+      "Bebé-Seco",
+      "Activity",
+      "Pants",
+      "Pro Sensitive",
+      "Pure",
+      "Aqua Pure",
+      "Happyjama",
+      "Splashers",
+      "Cuidado Total",
+      "Básico",
+      "Kandoo",
+      "Harmonie",
+      "Baby-Dry"
+    ]
+  },
+  "FR": {
+    "name": "France (FR)",
+    "language": "fr",
+    "primary_brand": "Pampers",
+    "primary_aliases": [
+      "Pampers",
+      "Pampers France"
+    ],
+    "sister_brands": [
+      "Dodot"
+    ],
+    "bcom_domains": [
+      "pampers.fr"
+    ],
+    "sister_domains": [
+      "pampers.com",
+      "pampers.co.uk",
+      "pampers.de",
+      "pampers.pl",
+      "pampers.ro",
+      "pamperslatam.com",
+      "dodot.es"
+    ],
+    "sub_lines": [
+      "Harmonie",
+      "Baby-Dry",
+      "Premium Protection",
+      "Active Fit",
+      "Pants",
+      "Pure",
+      "Aqua",
+      "Ninjamas",
+      "Splashers",
+      "New Baby",
+      "Sensitive",
+      "Fresh Clean"
+    ]
+  },
+  "DE": {
+    "name": "Germany (DE)",
+    "language": "de",
+    "primary_brand": "Pampers",
+    "primary_aliases": [
+      "Pampers",
+      "Pampers Deutschland"
+    ],
+    "sister_brands": [
+      "Dodot"
+    ],
+    "bcom_domains": [
+      "pampers.de"
+    ],
+    "sister_domains": [
+      "pampers.com",
+      "pampers.at",
+      "pampers.ch",
+      "pampers.co.uk",
+      "pampers.fr",
+      "pampers.pl",
+      "pampers.ro",
+      "dodot.es"
+    ],
+    "sub_lines": [
+      "Premium Protection",
+      "Baby-Dry",
+      "Harmonie",
+      "Pants",
+      "Active Fit",
+      "Ninjamas",
+      "Splashers",
+      "Aqua Pure",
+      "Sensitive",
+      "Fresh Clean",
+      "New Baby",
+      "Pure"
+    ]
+  },
+  "PL": {
+    "name": "Poland (PL)",
+    "language": "pl",
+    "primary_brand": "Pampers",
+    "primary_aliases": [
+      "Pampers",
+      "Pampers Polska"
+    ],
+    "sister_brands": [
+      "Dodot"
+    ],
+    "bcom_domains": [
+      "pampers.pl"
+    ],
+    "sister_domains": [
+      "pampers.com",
+      "pampers.co.uk",
+      "pampers.de",
+      "pampers.fr",
+      "pampers.ro",
+      "dodot.es"
+    ],
+    "sub_lines": [
+      "Premium Care",
+      "Active Baby",
+      "Harmonie",
+      "Pants",
+      "Baby-Dry",
+      "Ninjamas",
+      "Splashers",
+      "Aqua Pure",
+      "Sensitive",
+      "Fresh Clean",
+      "New Baby",
+      "Pure"
+    ]
+  },
+  "RO": {
+    "name": "Romania (RO)",
+    "language": "ro",
+    "primary_brand": "Pampers",
+    "primary_aliases": [
+      "Pampers",
+      "Pampers România",
+      "Pampers Romania"
+    ],
+    "sister_brands": [
+      "Dodot"
+    ],
+    "bcom_domains": [
+      "pampers.ro"
+    ],
+    "sister_domains": [
+      "pampers.com",
+      "pampers.co.uk",
+      "pampers.de",
+      "pampers.fr",
+      "pampers.pl",
+      "dodot.es"
+    ],
+    "sub_lines": [
+      "Premium Care",
+      "Active Baby",
+      "Harmonie",
+      "Pants",
+      "Baby-Dry",
+      "Ninjamas",
+      "Splashers",
+      "Aqua Pure",
+      "Sensitive",
+      "Fresh Clean",
+      "New Baby",
+      "Pure"
+    ]
+  },
+  "OTHER": {
+    "name": "Custom / Other Market",
+    "language": "en",
+    "primary_brand": "Pampers",
+    "primary_aliases": [
+      "Pampers"
+    ],
+    "sister_brands": [
+      "Dodot"
+    ],
+    "bcom_domains": [
+      "pampers.com"
+    ],
+    "sister_domains": [
+      "dodot.es"
+    ],
+    "sub_lines": [
+      "Baby-Dry",
+      "Harmonie",
+      "Premium Protection",
+      "Premium Care",
+      "Active Baby",
+      "Pants",
+      "Sensitive",
+      "Pure"
+    ]
+  }
+}
