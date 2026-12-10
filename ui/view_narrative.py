@@ -10,7 +10,7 @@ import plotly.express as px
 import streamlit as st
 
 from core.forensics import build_ghost_citation_audit, build_proof_point_audit, highlight_forensic_html
-from ui.styles import PLOTLY_CONFIG, render_editorial_table, render_section, render_source_chips, render_stat_card, style_plotly
+from ui.styles import PLOTLY_CONFIG, render_editorial_table, render_section, render_source_chips, render_stat_card, render_term_notes, style_plotly
 
 
 def render_narrative_view(
@@ -42,11 +42,11 @@ def render_narrative_view(
             )
             g1, g2, g3 = st.columns(3, gap="small")
             with g1:
-                render_stat_card("Gold (Named + Site Cited)", f"{n_gold:,}", "Best", "green", f"AI names {own_brand} AND links to our website")
+                render_stat_card("Gold (Named + Site Cited)", f"{n_gold:,}", "Best", "green", f"AI names {own_brand} AND links to our website", tooltip="Best possible visibility: AI names our brand in the answer AND cites B.com as a source link.")
             with g2:
-                render_stat_card("Ghost Citations", f"{n_ghost:,}", "Missed Credit", "amber" if n_ghost > 0 else "green", f"AI cites our site as a source, but NEVER names {own_brand}")
+                render_stat_card("Ghost Citations", f"{n_ghost:,}", "Missed Credit", "amber" if n_ghost > 0 else "green", f"AI cites our site as a source, but NEVER names {own_brand}", tooltip="AI read and cited our website as a source, but left our brand name out of the answer text. Fix by tying brand name clearly into B.com guide takeaways.")
             with g3:
-                render_stat_card("Named Only (3PP-Driven)", f"{n_3pp:,}", "3rd-Party", "blue", f"AI names {own_brand} using external sites, no B.com link")
+                render_stat_card("Named Only (3PP-Driven)", f"{n_3pp:,}", "3rd-Party", "blue", f"AI names {own_brand} using external sites, no B.com link", tooltip="AI named our brand based on external 3rd-party websites (reviews, blogs, retailers) without citing our own B.com site.")
 
             st.write("")
             bp = ghost_res["by_platform"]
@@ -180,4 +180,5 @@ def render_narrative_view(
                 tbl_rows.append([f'<strong>{html.escape(sl)}</strong>', bar, f'{cnt:,}', f'<span class="pill-slate">{html.escape(top_t.split(". ", 1)[-1])}</span>'])
             render_editorial_table(["Product Range", "% of Our Answers", "Answers", "Main Topic"], tbl_rows)
 
+    render_term_notes("what_ai_says", "Notes: What do Ghost Citations, Proof Points & AI Pushback mean?")
     return proof_mat, push_export, ghost_res

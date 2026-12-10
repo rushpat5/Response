@@ -402,6 +402,78 @@ def inject_editorial_css() -> None:
         .feat-num { font-size: 0.72rem; font-weight: 800; color: #2563EB !important; letter-spacing: 0.06em; text-transform: uppercase; margin-bottom: 6px; }
         .feat-t { font-size: 0.96rem; font-weight: 700; color: #111827 !important; margin-bottom: 6px; }
         .feat-d { font-size: 0.82rem; color: #6B7280 !important; line-height: 1.55; }
+        
+        /* Subtle Inline (?) Info Tooltip on Stat Cards */
+        .tip-wrap {
+            position: relative;
+            display: inline-flex;
+            align-items: center;
+            margin-left: 5px;
+            cursor: help;
+        }
+        .tip-dot {
+            width: 15px; height: 15px; border-radius: 999px;
+            background: #F3F4F6; border: 1px solid #D1D5DB;
+            color: #6B7280 !important; font-size: 0.66rem; font-weight: 700;
+            display: inline-flex; align-items: center; justify-content: center;
+            line-height: 1;
+        }
+        .tip-wrap:hover .tip-dot {
+            background: #EFF6FF; border-color: #93C5FD; color: #1D4ED8 !important;
+        }
+        .tip-bubble {
+            visibility: hidden; opacity: 0;
+            position: absolute; bottom: 135%; left: 50%;
+            transform: translateX(-50%);
+            width: 240px; padding: 9px 11px;
+            background: #111827; color: #F9FAFB !important;
+            font-size: 0.75rem; font-weight: 400; line-height: 1.45;
+            border-radius: 9px; z-index: 999;
+            box-shadow: 0 8px 20px rgba(17, 24, 39, 0.22);
+            pointer-events: none; transition: opacity 0.14s ease;
+            text-align: left; white-space: normal;
+        }
+        .tip-wrap:hover .tip-bubble {
+            visibility: visible; opacity: 1;
+        }
+
+        /* Editorial Term Note Cards (Contextual Notes & Guide Tab) */
+        .term-grid {
+            display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px;
+            margin-top: 8px;
+        }
+        @media (max-width: 820px) { .term-grid { grid-template-columns: 1fr; } }
+        .term-card {
+            background: #F9FAFB; border: 1px solid #E5E7EB; border-radius: 11px;
+            padding: 13px 15px;
+        }
+        .term-card-white {
+            background: #FFFFFF; border: 1px solid #E5E7EB; border-radius: 12px;
+            padding: 15px 17px; box-shadow: 0 1px 2px rgba(17, 24, 39, 0.03);
+        }
+        .term-head {
+            display: flex; align-items: center; gap: 8px; margin-bottom: 6px; flex-wrap: wrap;
+        }
+        .term-name {
+            font-size: 0.88rem; font-weight: 700; color: #111827 !important;
+        }
+        .term-def {
+            font-size: 0.82rem; color: #374151 !important; line-height: 1.55; margin-bottom: 6px;
+        }
+        .term-act {
+            font-size: 0.77rem; color: #1D4ED8 !important; background: #EFF6FF;
+            border-radius: 7px; padding: 5px 9px; line-height: 1.45;
+        }
+        .legend-row {
+            display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
+            margin: 8px 0 4px 0;
+        }
+        .legend-item {
+            display: inline-flex; align-items: center; gap: 7px;
+            background: #F9FAFB; border: 1px solid #E5E7EB; border-radius: 9px;
+            padding: 7px 12px; font-size: 0.8rem; color: #374151 !important;
+        }
+        
         </style>
         """,
         unsafe_allow_html=True,
@@ -428,12 +500,17 @@ def render_section(title: str, subtitle: str = "") -> None:
     st.markdown(f'<div class="sec-h">{html.escape(title)}</div>{sub}', unsafe_allow_html=True)
 
 
-def render_stat_card(label: str, value: str, pill: str, pill_type: str, note: str) -> None:
+def render_stat_card(label: str, value: str, pill: str, pill_type: str, note: str, tooltip: str = "") -> None:
     cls = {"rose": "pill-rose", "amber": "pill-amber", "green": "pill-green", "blue": "pill-blue"}.get(pill_type, "pill-slate")
+    tip_html = (
+        f'<span class="tip-wrap"><span class="tip-dot">?</span><span class="tip-bubble">{html.escape(tooltip)}</span></span>'
+        if tooltip
+        else ""
+    )
     st.markdown(
         f"""
         <div class="stat-card">
-            <div class="stat-label">{html.escape(label)}</div>
+            <div class="stat-label">{html.escape(label)}{tip_html}</div>
             <div class="stat-row">
                 <span class="stat-num">{html.escape(value)}</span>
                 <span class="{cls}">{html.escape(pill)}</span>
@@ -464,3 +541,27 @@ def render_editorial_table(headers: List[str], rows_html: List[List[str]]) -> No
         f'<div class="ed-table-wrap"><table class="ed-table"><thead><tr>{th}</tr></thead><tbody>{"".join(trs)}</tbody></table></div>',
         unsafe_allow_html=True,
     )
+
+
+def render_term_notes(section_key: str, expander_label: str = "Notes: What do the terms on this page mean?") -> None:
+    """Render a clean, collapsible plain-English explainer for the exact terms shown in the current tab."""
+    from core.loader import load_json_config
+
+    glossary = load_json_config("glossary.json")
+    sec = glossary.get(section_key)
+    if not sec or not sec.get("items"):
+        return
+
+    st.write("")
+    with st.expander(expander_label, expanded=False):
+        cards = []
+        for item in sec["items"]:
+            b_cls = {"rose": "pill-rose", "amber": "pill-amber", "green": "pill-green", "blue": "pill-blue"}.get(item.get("badge", "blue"), "pill-slate")
+            cards.append(
+                f'<div class="term-card">'
+                f'<div class="term-head"><span class="{b_cls}">{html.escape(item["term"])}</span></div>'
+                f'<div class="term-def">{html.escape(item["definition"])}</div>'
+                f'<div class="term-act"><strong>How to use it:</strong> {html.escape(item["action"])}</div>'
+                f'</div>'
+            )
+        st.markdown(f'<div class="term-grid">{"".join(cards)}</div>', unsafe_allow_html=True)

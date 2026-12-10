@@ -1,0 +1,201 @@
+{
+  "where_we_lose": {
+    "title": "Where We Lose — Blind Spots & Multi-Run Stability",
+    "items": [
+      {
+        "term": "Competitor Shutout",
+        "badge": "rose",
+        "definition": "A generic (non-branded) AI answer where one or more competitors are named or recommended, and our brand is completely absent.",
+        "action": "Highest-priority visibility gap. Look at which competitors appear and which websites AI cited on these exact questions."
+      },
+      {
+        "term": "Ranked Behind a Rival",
+        "badge": "amber",
+        "definition": "A generic AI answer where our brand is mentioned, but a competitor is introduced earlier in the response (Position #1).",
+        "action": "Check Tab 3 (Us vs. Rivals) to see why AI positioned the rival first and which proof points the rival got credited for."
+      },
+      {
+        "term": "Advice Only (0 Brands)",
+        "badge": "blue",
+        "definition": "A generic parenting question where AI gave purely educational tips without recommending any brand at all.",
+        "action": "You can't win these with product pages alone — win them by publishing authoritative parenting guides on B.com that AI cites as a trusted source."
+      },
+      {
+        "term": "Structural Competitor Loss (0–19%)",
+        "badge": "rose",
+        "definition": "Across 3+ recent runs, our brand appeared in fewer than 20% of runs while competitors consistently won. This is a real, persistent blind spot — not random AI fluctuation.",
+        "action": "Focus your SEO, content, and PR budget here first. These are the losses that won't fix themselves."
+      },
+      {
+        "term": "Volatile / Coin-Flip (20–79%)",
+        "badge": "amber",
+        "definition": "Across 3+ recent runs, our brand appeared in some runs and disappeared in others. Because LLMs are probabilistic, single-run lists vary naturally.",
+        "action": "Avoid overreacting to a single-run dip on these questions; judge performance on multi-run trends instead."
+      },
+      {
+        "term": "Rock-Solid Win (80–100%)",
+        "badge": "green",
+        "definition": "Our brand appeared consistently in 80%–100% of recent runs for this prompt and AI platform.",
+        "action": "Protect these strongholds by keeping key product and FAQ pages fresh."
+      },
+      {
+        "term": "Split Question (Platform Gap)",
+        "badge": "blue",
+        "definition": "A generic question where our brand already wins on at least one AI platform (e.g., Claude or Perplexity) but loses to competitors on another (e.g., Gemini or OpenAI).",
+        "action": "Often the fastest win: compare the Winning vs. Losing platform side-by-side to see which websites the losing platform relied on."
+      },
+      {
+        "term": "Total Shutout (0 Platforms)",
+        "badge": "rose",
+        "definition": "A generic question where 0 AI platforms mentioned our brand while 2+ platforms recommended competitors.",
+        "action": "Signals a true category or content gap (commonly Non-Toxic, Hypoallergenic, ECF/TCF, or Sustainability)."
+      },
+      {
+        "term": "low n (Small Sample Tag)",
+        "badge": "amber",
+        "definition": "Flags sub-topics with fewer than 15 answers in the current view so percentage rates aren't misread as large-scale trends.",
+        "action": "Read the actual answers underneath before drawing big conclusions from small-sample percentages."
+      }
+    ]
+  },
+  "what_ai_says": {
+    "title": "What AI Says — Ghost Citations, Claims & Pushback",
+    "items": [
+      {
+        "term": "Gold (Named + Site Cited)",
+        "badge": "green",
+        "definition": "The best outcome on a generic question: AI both names our brand in the answer AND cites our brand website (B.com) as a source.",
+        "action": "Study these answers to see what kind of B.com content earns both brand credit and direct traffic."
+      },
+      {
+        "term": "Ghost Citation (Site Cited, Not Named)",
+        "badge": "amber",
+        "definition": "AI read and cited our brand website (B.com) as a source, yet never mentioned our brand name anywhere in the answer text (coined in Semrush / Growth Memo GEO research).",
+        "action": "Rewrite top-cited B.com guides so the brand and specific product ranges are clearly woven into key takeaways — not stripped out as generic tips."
+      },
+      {
+        "term": "Named Only (3PP-Driven)",
+        "badge": "blue",
+        "definition": "AI named our brand in the answer, but relied entirely on external third-party websites (3PP) without linking to B.com.",
+        "action": "Shows strong earned-media brand equity; adding clear, structured B.com comparison/FAQ pages helps capture direct citation clicks too."
+      },
+      {
+        "term": "Concrete Proof Points / Claims",
+        "badge": "blue",
+        "definition": "Specific, verifiable facts AI repeats in sentences mentioning our brand — such as independent consumer tests (Which?, OCU, ÖKO-TEST, 60 Millions), certifications (OEKO-TEX, Dermatest), 0% free-from claims, 12-hour dryness, design features, or price/ingredient friction.",
+        "action": "Blue bars show positive/functional proof points; red bars flag recurring friction (price or lotion/perfume). Click any claim to inspect exact quotes."
+      },
+      {
+        "term": "AI Pushback / Skepticism",
+        "badge": "rose",
+        "definition": "Branded answers where an AI platform explicitly challenges a claim — saying 'there are no independent studies proving this', 'cannot confirm', or 'according to manufacturer claims'.",
+        "action": "Rewriting B.com marketing copy rarely fixes AI skepticism. LLMs look for independent 3rd-party lab tests, clinical proof, and consumer-org reviews."
+      },
+      {
+        "term": "Product Range / Sub-Line Framing",
+        "badge": "blue",
+        "definition": "Tracks which specific product lines (e.g., Harmonie, Baby-Dry, Sensitive, Activity, Pure, Pants) AI actually recommends — and for which parenting topics.",
+        "action": "Check whether AI is pushing the right hero range for each topic (e.g., Harmonie/Pure for Sensitive Skin & Clean Ingredients)."
+      }
+    ]
+  },
+  "us_vs_rivals": {
+    "title": "Us vs. Rivals — Same-Answer Framing & Highlights",
+    "items": [
+      {
+        "term": "Shared Answer",
+        "badge": "blue",
+        "definition": "An AI response in which BOTH our brand and the selected competitor appear together.",
+        "action": "Ideal for QBR slides because it lets clients see side-by-side how AI contrasts our brand against a rival in the exact same prompt."
+      },
+      {
+        "term": "Named First Split Bar",
+        "badge": "blue",
+        "definition": "Shows how often our brand vs. the selected competitor appeared earlier in shared answers. Because single-run ordering fluctuates in LLMs, use it as directional context alongside the actual quotes.",
+        "action": "Filter to 'Where Rival Was Named BEFORE Us' to spot the exact arguments competitors use to lead."
+      },
+      {
+        "term": "Answer Highlights (Color Legend)",
+        "badge": "green",
+        "definition": "Green badge = Our brand; Amber badge = Competitor brand; Blue underline = Recommendation language; Red underline = Caution, caveat, or AI pushback language.",
+        "action": "Lets anyone scan a long 400-word AI answer in seconds and spot tone and brand positioning immediately."
+      }
+    ]
+  },
+  "changes_sources": {
+    "title": "Changes & Sources — Engine DNA, Blockers & Diffs",
+    "items": [
+      {
+        "term": "Engine-Specific Source DNA",
+        "badge": "blue",
+        "definition": "Shows the exact content types (Medical/Gov, Retailers, Ranked Lists, Parenting Blogs) and Top 4 domains each individual AI engine relies on.",
+        "action": "ChatGPT, Perplexity, Gemini, and Claude pull from very different ecosystems — tailor your 3PP PR outreach to the specific engine where you're lagging."
+      },
+      {
+        "term": "Blocker / Gatekeeper Site",
+        "badge": "rose",
+        "definition": "An external 3rd-party website with a low win rate for our brand: whenever AI cites this site on generic questions, competitors tend to shut us out.",
+        "action": "Top PR & 3PP outreach priority. Pitch product updates, lab scores, or inclusion in these sites' comparison guides."
+      },
+      {
+        "term": "Kingmaker Site",
+        "badge": "green",
+        "definition": "An external 3rd-party website with a high win rate for our brand: whenever AI cites this site, our brand almost always appears.",
+        "action": "Maintain strong relationships and keep product data fresh on these high-performing publishers."
+      },
+      {
+        "term": "Shutout URL (Article to Pitch)",
+        "badge": "rose",
+        "definition": "A specific external webpage cited repeatedly in generic answers where competitors are recommended and our brand is missing.",
+        "action": "Hand this clickable URL list straight to your PR, affiliate, or 3PP content team."
+      },
+      {
+        "term": "Freshness Alert (Stale Citations ≤2023)",
+        "badge": "amber",
+        "definition": "Articles with explicit 2018–2023 dates in their URLs that AI is still citing today. Research shows AI strongly favors fresh, updated content.",
+        "action": "Target publishers still ranking with outdated 2019–2023 listicles or old OCU/Which? summaries to publish updated reviews."
+      },
+      {
+        "term": "Fair Apples-to-Apples Diff (Like-for-Like)",
+        "badge": "green",
+        "definition": "When comparing two Run Dates, restricts the comparison strictly to the exact same Prompt × Platform pairs present in BOTH runs — ignoring prompts added or removed between dates.",
+        "action": "Always keep ON for QBR reporting so prompt-list changes never create fake gains or drops."
+      },
+      {
+        "term": "Source Changes (− Dropped / + Added)",
+        "badge": "blue",
+        "definition": "Compares the websites cited in Run A vs. Run B for the exact same prompt. Red chips (−) were dropped; green chips (+) are new websites AI started citing.",
+        "action": "Explains *why* an AI answer changed between runs — e.g., when a new comparison article replaced an older source."
+      }
+    ]
+  },
+  "data_basics": {
+    "title": "GEO & Data Hygiene Basics",
+    "items": [
+      {
+        "term": "Generic (Non-Branded) vs. Branded Questions",
+        "badge": "blue",
+        "definition": "Generic (Non-Branded) prompts ask category questions without naming a brand (e.g., 'What are the safest nappies?'). Branded prompts mention our brand directly (e.g., 'Are Pampers safe for newborns?').",
+        "action": "Generic prompts measure Category Growth; Branded prompts measure Brand Defense and claim trust."
+      },
+      {
+        "term": "B.com vs. 3PP (Third-Party Publishers)",
+        "badge": "blue",
+        "definition": "B.com means our own local brand website (e.g., pampers.co.uk, dodot.es, pampers.fr). 3PP means external websites (parenting blogs, consumer test orgs, news outlets, retailers, forums).",
+        "action": "Because most AI citations come from 3PP sites, winning GEO requires both clear B.com content and strong 3PP coverage."
+      },
+      {
+        "term": "Sister / Global Brand",
+        "badge": "amber",
+        "definition": "Related P&G brand names or international domains appearing in a local market (for example, 'Pampers' or pamperslatam.com showing up inside Spanish Dodot answers).",
+        "action": "Tracked separately by default so you can spot international spillover; toggle 'Combine Sister Brand' in Advanced Settings if you prefer them merged."
+      },
+      {
+        "term": "Data Hygiene (Failed Rows & Duplicates)",
+        "badge": "green",
+        "definition": "Automatically detects and excludes literal 'No Response' outages, platform technical errors, duplicate (Date + Platform + Prompt) rows, and minor Topic spelling typos — and strips citation URLs/Sources footers before counting brand mentions.",
+        "action": "Protects every chart and table from temporary AI collection glitches and false brand counts."
+      }
+    ]
+  }
+}

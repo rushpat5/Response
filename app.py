@@ -22,6 +22,7 @@ from ui.styles import inject_editorial_css
 from ui.view_blindspots import render_blindspots_view
 from ui.view_changes_sources import render_brand_settings_drawer, render_changes_sources_view
 from ui.view_narrative import render_narrative_view
+from ui.view_guide import render_guide_view
 from ui.view_rivals import render_rivals_view
 
 st.set_page_config(
@@ -252,6 +253,7 @@ def main() -> None:
         "What AI Says",
         "Us vs. Rivals",
         "Changes & Sources",
+        "Guide & Terms",
     ])
 
     with tabs[3]:
@@ -298,6 +300,9 @@ def main() -> None:
             pushback_df=pushback_df,
             audit=audit,
         )
+
+    with tabs[4]:
+        render_guide_view(own_brand=brand_config["own_brand"])
 
 
 if __name__ == "__main__":

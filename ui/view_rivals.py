@@ -9,7 +9,7 @@ import pandas as pd
 import streamlit as st
 
 from core.forensics import extract_same_prompt_us_vs_rival, highlight_forensic_html
-from ui.styles import render_section, render_source_chips
+from ui.styles import render_section, render_source_chips, render_term_notes
 
 
 def render_rivals_view(
@@ -147,3 +147,5 @@ def render_rivals_view(
             with st.expander("Read full answer & sources"):
                 st.markdown(render_source_chips(r["cited_domains"]), unsafe_allow_html=True)
                 st.markdown(highlight_forensic_html(r["full_body"], brand_config, language), unsafe_allow_html=True)
+
+    render_term_notes("us_vs_rivals", "Notes: How to read Shared Answers, Split Bars & Highlights")

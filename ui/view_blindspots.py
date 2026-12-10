@@ -14,7 +14,7 @@ from core.forensics import (
     build_subtopic_battleground,
     highlight_forensic_html,
 )
-from ui.styles import render_editorial_table, render_section, render_source_chips, render_stat_card
+from ui.styles import render_editorial_table, render_section, render_source_chips, render_stat_card, render_term_notes
 
 
 def _clean_label(s: str) -> str:
@@ -47,11 +47,11 @@ def render_blindspots_view(
 
     c1, c2, c3 = st.columns(3, gap="medium")
     with c1:
-        render_stat_card("Competitor Shutouts", f"{shutouts:,}", f"{shutouts/n*100:.1f}%", "rose", f"Out of n={n:,} generic answers — rivals named, zero {own_brand}")
+        render_stat_card("Competitor Shutouts", f"{shutouts:,}", f"{shutouts/n*100:.1f}%", "rose", f"Out of n={n:,} generic answers — rivals named, zero {own_brand}", tooltip="Generic AI answers where at least one competitor was named and our brand did not appear at all.")
     with c2:
-        render_stat_card("Ranked Behind a Rival", f"{behind:,}", f"{behind/n*100:.1f}%", "amber", f"{own_brand} appears, but a competitor is named earlier")
+        render_stat_card("Ranked Behind a Rival", f"{behind:,}", f"{behind/n*100:.1f}%", "amber", f"{own_brand} appears, but a competitor is named earlier", tooltip="Our brand is mentioned in the answer, but a competitor is introduced before us (Position #1).")
     with c3:
-        render_stat_card("Advice Only (0 Brands)", f"{edu:,}", f"{edu/n*100:.1f}%", "blue", "Pure parenting tips where AI didn't name any brand")
+        render_stat_card("Advice Only (0 Brands)", f"{edu:,}", f"{edu/n*100:.1f}%", "blue", "Pure parenting tips where AI didn't name any brand", tooltip="Informational parenting answers with zero brands named. Win these via B.com parenting guides cited as sources.")
 
     st.write("")
 
@@ -71,11 +71,11 @@ def render_blindspots_view(
             )
             sc1, sc2, sc3 = st.columns(3, gap="small")
             with sc1:
-                render_stat_card("Structural Competitor Losses", f"{n_struct:,}", f"{n_struct/n_pairs*100:.1f}%", "rose", "Rivals beat us consistently across runs (fix first)")
+                render_stat_card("Structural Competitor Losses", f"{n_struct:,}", f"{n_struct/n_pairs*100:.1f}%", "rose", "Rivals beat us consistently across runs (fix first)", tooltip="Appeared in 0-19% of recent runs while competitors consistently won. Real persistent blind spots, not random AI noise.")
             with sc2:
-                render_stat_card("Volatile / Coin-Flip", f"{n_vol:,}", f"{n_vol/n_pairs*100:.1f}%", "amber", "Appears in 20–79% of runs (normal LLM randomness)")
+                render_stat_card("Volatile / Coin-Flip", f"{n_vol:,}", f"{n_vol/n_pairs*100:.1f}%", "amber", "Appears in 20–79% of runs (normal LLM randomness)", tooltip="Brand appears in 20-79% of runs. Normal probabilistic LLM variation — avoid overreacting to a single-run swing.")
             with sc3:
-                render_stat_card("Rock-Solid Wins", f"{n_solid:,}", f"{n_solid/n_pairs*100:.1f}%", "green", f"{own_brand} appears in 80–100% of runs")
+                render_stat_card("Rock-Solid Wins", f"{n_solid:,}", f"{n_solid/n_pairs*100:.1f}%", "green", f"{own_brand} appears in 80–100% of runs", tooltip="Brand appears consistently in 80-100% of recent runs for that prompt and AI platform.")
 
             with st.expander("See Multi-Run Volatility % by AI Platform"):
                 ps = stab_res["summary"]
@@ -220,4 +220,5 @@ def render_blindspots_view(
             st.markdown(render_source_chips(rec["cited_domains"]), unsafe_allow_html=True)
             st.markdown(highlight_forensic_html(rec["clean_body"], brand_config, language), unsafe_allow_html=True)
 
+    render_term_notes("where_we_lose", "Notes: What do Shutouts, Structural Losses, Coin-Flips & low n mean?")
     return battle_df, queue_df, stab_res

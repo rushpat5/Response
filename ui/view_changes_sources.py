@@ -15,7 +15,7 @@ from core.forensics import (
     compute_forensic_run_diff,
     highlight_forensic_html,
 )
-from ui.styles import render_editorial_table, render_section, render_stat_card
+from ui.styles import render_editorial_table, render_section, render_stat_card, render_term_notes
 
 
 def render_brand_settings_drawer(discovered_df: pd.DataFrame, region_code: str) -> pd.DataFrame:
@@ -205,11 +205,11 @@ def render_changes_sources_view(
                 tone_ch = int(paired["Shift_Type"].str.startswith("Tone Changed").sum())
                 s1, s2, s3 = st.columns(3, gap="small")
                 with s1:
-                    render_stat_card("Started Mentioning Us", f"+{gains}", "Gains", "green", f"Common prompts: {diff_res['meta']['common_prompts']:,}")
+                    render_stat_card("Started Mentioning Us", f"+{gains}", "Gains", "green", f"Common prompts: {diff_res['meta']['common_prompts']:,}", tooltip="Overlapping prompts where our brand was absent in Run A and appeared in Run B.")
                 with s2:
-                    render_stat_card("Stopped Mentioning Us", f"-{losses}", "Losses", "rose", "Disappeared between runs")
+                    render_stat_card("Stopped Mentioning Us", f"-{losses}", "Losses", "rose", "Disappeared between runs", tooltip="Overlapping prompts where our brand appeared in Run A but disappeared in Run B.")
                 with s3:
-                    render_stat_card("Tone / Framing Shifted", f"{tone_ch}", "Tone", "blue", "Recommendation or caution changed")
+                    render_stat_card("Tone / Framing Shifted", f"{tone_ch}", "Tone", "blue", "Recommendation or caution changed", tooltip="Overlapping prompts where AI changed how it framed our brand (e.g., Recommended -> Neutral or Skeptical).")
 
                 st.write("")
                 changed = paired[paired["Shift_Type"] != "Unchanged"].reset_index(drop=True)
@@ -243,7 +243,7 @@ def render_changes_sources_view(
     with st.container(border=True):
         c_ex1, c_ex2 = st.columns([1.4, 1], gap="medium")
         with c_ex1:
-            render_section("Export Full Deep-Dive Workbook (.xlsx)", "13 diagnostic sheets: Blind Spots, Multi-Run Stability, Ghost Citations, Proof Points, Engine DNA, Stale URLs & Diffs")
+            render_section("Export Full Deep-Dive Workbook (.xlsx)", "14 diagnostic sheets: Plain-English Glossary, Blind Spots, Multi-Run Stability, Ghost Citations, Proof Points, Engine DNA, Stale URLs & Diffs")
             if st.button("Prepare Excel Export (.xlsx)", type="primary"):
                 with st.spinner("Building Excel workbook..."):
                     xb = build_forensics_excel(
@@ -277,3 +277,5 @@ def render_changes_sources_view(
                 f'</div>',
                 unsafe_allow_html=True,
             )
+
+    render_term_notes("changes_sources", "Notes: What do Engine Source DNA, Blocker/Kingmaker Sites & Freshness Alerts mean?")

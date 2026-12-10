@@ -52,6 +52,20 @@ def build_forensics_excel(
     wb = Workbook()
     wb.remove(wb.active)
 
+    # 0. Plain-English Glossary & Notes Sheet (for offline client readers!)
+    from core.loader import load_json_config
+    gloss_cfg = load_json_config("glossary.json")
+    gloss_rows = []
+    for sec in gloss_cfg.values():
+        for it in sec.get("items", []):
+            gloss_rows.append({
+                "Section": sec["title"],
+                "Term": it["term"],
+                "Plain-English Definition": it["definition"],
+                "Why It Matters / What To Do": it["action"],
+            })
+    _write(wb, "0_Glossary_&_Notes", pd.DataFrame(gloss_rows))
+
     _write(wb, "1_SubTopic_BlindSpots", battleground_df)
     _write(wb, "2_Shutout_&_Split_Prompts", queue_df.drop(columns=["Prompt_Key"], errors="ignore"))
     if stability_res.get("enabled"):
